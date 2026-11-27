@@ -12,17 +12,17 @@
 - [x] 网页 + 花栗鼠加载动画
 - [x] `chipmunk` CLI + Agent Skill
 
-## M1 企业底座（v0.2）
+## M1 企业底座（v0.2，已完成）
 
-- [ ] 部门 / 用户组；知识库角色三档（管理者 / 编辑 / 只读），可按用户组授权
-- [ ] API Key 限定到指定知识库、可设过期时间
-- [ ] 审计日志：登录、账号与权限变更、Key 的发放与吊销、文档增删、Agent 查询
-- [ ] 错误码表（`docs/errors.md`），前端按错误码显示中英文提示
-- [ ] 运维：`/api/health` 带版本与数据库状态、JSON 结构化日志、数据目录备份 / 恢复命令
-- [ ] Docker 镜像（amd64 + arm64）、公开的 `docker-compose.yml`、可审计的一行安装脚本
-- [ ] OpenAPI 文档自动生成
-- [ ] 网页改为 Ant Design 企业后台（[ADR 0007](decisions/0007-admin-console.md)）：左侧栏 + 顶栏、概览页、成员与部门、审计日志、系统设置
-- [ ] 端到端测试（Playwright）进 CI
+- [x] 部门 / 用户组；知识库角色三档（管理者 / 编辑 / 只读），可按用户组授权
+- [x] API Key 限定到指定知识库、可设过期时间
+- [x] 审计日志：登录、账号与权限变更、Key 的发放与吊销、文档增删、Agent 查询
+- [x] 错误码表（`docs/errors.md`），前端按错误码显示中英文提示
+- [x] 运维：`/api/health` 带版本与数据库状态、JSON 结构化日志、数据目录备份 / 恢复命令
+- [x] Docker 镜像（amd64 + arm64）、公开的 `docker-compose.yml`、可审计的一行安装脚本
+- [x] OpenAPI 文档自动生成（`/api/openapi.json`，网页「API 文档」）
+- [x] 网页改为 Ant Design 企业后台（[ADR 0007](decisions/0007-admin-console.md)）：左侧栏 + 顶栏、概览页、成员与部门、审计日志、系统设置
+- [x] 端到端测试（Playwright）进 CI
 
 ## M2 入库（v0.3）
 

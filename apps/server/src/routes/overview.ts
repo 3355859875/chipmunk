@@ -1,16 +1,22 @@
-import { Hono } from "hono";
+import { createRoute } from "@hono/zod-openapi";
 import type { AuditEntry, Overview } from "@chipmunk/sdk";
 import { requireSession, viewerOf } from "../auth";
-import type { AppEnv } from "../context";
 import { queryAudit } from "../lib/audit";
+import { SECURITY, errors, jsonResponse, newRouter } from "../openapi";
+import { Overview as OverviewSchema } from "../schemas";
 import { readableKbFilter } from "../store/kbs";
 
 /** Numbers and recent activity for the overview page, as the signed-in user may see them. */
-export const overview = new Hono<AppEnv>();
+export const overview = newRouter();
 
 const count = (row: unknown) => (row as { n: number }).n;
 
-overview.get("/overview", (c) => {
+overview.openapi(createRoute({
+  method: "get", path: "/overview", tags: ["Accounts"], security: SECURITY.session,
+  summary: "Numbers and recent activity for the overview page",
+  description: "Counts within what the caller can read. Admins also get account and group counts and recent activity.",
+  responses: { 200: jsonResponse(OverviewSchema), ...errors(401, 403) },
+}), (c) => {
   const p = requireSession(c);
   const { db } = c.get("deps");
   const v = viewerOf(p);
@@ -44,5 +50,5 @@ overview.get("/overview", (c) => {
         }
       : null,
   };
-  return c.json(body);
+  return c.json(body, 200);
 });

@@ -15,7 +15,7 @@ Claude Code、Codex 等 Agent 通过命令行和 Skill 查询、添加，每把 
 
 </div>
 
-> **状态：M1 企业底座开发中。** 账号、用户组与三档权限、限定范围的 API Key、审计日志、Docker 部署、企业后台界面已经可用。
+> **状态：M1 企业底座已完成。** 账号、用户组与三档权限、限定范围的 API Key、审计日志、Docker 部署、企业后台界面、OpenAPI 文档已经可用。
 > 文件入库（PDF、图片、视频）、MCP、语义检索、邮件和飞书 / 钉钉推送在[路线图](docs/roadmap.md)上。
 
 ## 能做什么
@@ -23,6 +23,7 @@ Claude Code、Codex 等 Agent 通过命令行和 Skill 查询、添加，每把 
 **给 Agent 用**
 - **像 `gh auth login` 一样登录**：`chipmunk login` 打开浏览器，你点授权，命令行拿到自己的 API Key（回环回调 + PKCE；没有浏览器的机器用设备码）。
 - **最小权限的 Key**：分只读和读写，可以只给某几个知识库、设过期时间，随时吊销。Key 的权限永远不超过它的主人。
+- **OpenAPI**：`/api/openapi.json` 由路由代码生成，后台有只读的「API 文档」页；自己写脚本或集成也方便。
 - **Skill**：`chipmunk skill install` 把 `SKILL.md` 装进 Claude Code、Codex 和 `~/.agents/skills`，让 Agent 先查再答、注明出处。
 
 **给企业管**

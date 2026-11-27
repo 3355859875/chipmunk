@@ -8,7 +8,7 @@
 
 | 错误码 | HTTP | 含义 | 怎么办 |
 | --- | --- | --- | --- |
-| `invalid_body` | 400 | 请求体不是 JSON 对象 | 检查 `content-type` 和请求体 |
+| `invalid_body` | 400 / 415 | 请求体不是 JSON 对象（400），或这个接口不收这种 `content-type`（415） | 检查 `content-type` 和请求体 |
 | `invalid_field` | 400 | 某个字段缺失、类型或格式不对；`message` 写明是哪个字段 | 按 `message` 修正 |
 | `unauthorized` | 401 | 没登录、会话过期，或 API Key 无效 / 已吊销 | 重新登录；CLI 运行 `chipmunk login` |
 | `forbidden` | 403 | 登录了但没有权限（如读者想写、Key 想管理账号、跨站请求） | 找管理员或知识库管理者授权 |

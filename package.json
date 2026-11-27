@@ -14,7 +14,8 @@
     "typecheck": "tsc -p apps/server && tsc -p apps/web && tsc -p packages/cli && tsc -p packages/sdk",
     "backup": "bun apps/server/src/admin.ts backup",
     "restore": "bun apps/server/src/admin.ts restore",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "openapi": "bun apps/server/src/export-openapi.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",

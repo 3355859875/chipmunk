@@ -185,6 +185,15 @@ test("the audit log has it all; the overview sums it up", async () => {
   await shot(admin, "home");
 });
 
+test("the API reference lists every endpoint from /api/openapi.json", async () => {
+  await admin.getByRole("menuitem", { name: "API 文档" }).click();
+  await expect(admin).toHaveURL(/\/docs\/api$/);
+  await expect(admin.getByText("/kbs/{ref}/docs").first()).toBeVisible();
+  await admin.getByText("Full-text search over what you can read").click();
+  await expect(admin.getByText("SearchHit").first()).toBeVisible();
+  await shot(admin, "api");
+});
+
 test("dark theme", async ({ browser }) => {
   const page = await browser.newPage({ colorScheme: "dark" });
   await page.goto("/login");

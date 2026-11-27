@@ -13,6 +13,7 @@ bun test             # 所有测试
 bun run typecheck    # 各包类型检查
 bun run build        # 构建网页（apps/web/dist）和 CLI（packages/cli/dist/chipmunk）
 bun run start        # 生产方式：服务端同时托管 apps/web/dist
+bun run openapi      # 重新生成 docs/openapi.json（改了路由后跑；测试会检查它是不是最新的）
 bun run e2e          # 端到端测试（先 bun run build；第一次要 bunx playwright install chromium）
 SHOTS=1 bun run e2e  # 同时重拍 docs/images 里的截图
 ```
@@ -29,8 +30,10 @@ apps/server/src
   app.ts            组装：安全头、错误处理、/api 路由、静态网页
   auth.ts           识别调用者（Key 优先于 cookie）、CSRF、权限守卫
   db.ts             SQLite 与按版本迁移（PRAGMA user_version）
+  openapi.ts        路由工具：校验失败转成错误码、/api/openapi.json
+  schemas.ts        响应结构的 zod schema，编译期和 packages/sdk 的类型互相核对
   store/            所有 SQL：users、sessions、keys、cliauth、kbs、docs
-  routes/           HTTP 路由，只做校验和调用 store
+  routes/           HTTP 路由：用 createRoute() 声明请求和响应，只做校验和调用 store
 apps/server/test    bun test，直接对 app.request() 发请求，不起端口
 apps/web/src
   App.tsx           路由：登录前的页面用 AuthShell，其余用 AppShell（左侧菜单 + 顶栏）
@@ -47,7 +50,8 @@ skills/chipmunk     Agent Skill
 ## 约定
 
 - 数据库结构只追加迁移（`db.ts` 的 `MIGRATIONS`），不改已发布的步骤。
-- 改了 API 行为：同一个提交里改 `docs/api.md`、`packages/sdk`、相关测试。
+- 新接口一律用 `createRoute()` 声明（请求体、参数、响应、`tags`、`summary`、`security`），请求校验和接口文档用同一份 zod schema，不手写校验。
+- 改了 API 行为：同一个提交里改 `docs/api.md`、`packages/sdk`、`apps/server/src/schemas.ts`、相关测试，再跑 `bun run openapi`。SDK 类型和 schema 对不上时 `bun run typecheck` 会报错。
 - 新的架构取舍写一篇 `docs/decisions/` ADR。
 - 提交信息用 [Conventional Commits](https://www.conventionalcommits.org/)：`feat(server): …`、`fix(cli): …`、`docs: …`。
 - 代码注释用英文；文档目前用中文，README 有中英两版。

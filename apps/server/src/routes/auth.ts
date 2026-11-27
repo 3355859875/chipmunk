@@ -1,14 +1,15 @@
-import { Hono } from "hono";
+import { createRoute } from "@hono/zod-openapi";
 import { deleteCookie, setCookie } from "hono/cookie";
 import { requireSession, requireUser } from "../auth";
-import type { AppEnv, Ctx } from "../context";
+import type { Ctx } from "../context";
 import { audit, clientIp } from "../lib/audit";
 import { ApiError, unauthorized } from "../lib/errors";
-import { jsonBody, str } from "../lib/validate";
+import { SECURITY, errors, jsonBody, jsonResponse, newRouter, z } from "../openapi";
+import { KeyScope, Ok, User } from "../schemas";
 import { SESSION_COOKIE, SESSION_TTL_S, createSession, deleteSession, deleteUserSessions } from "../store/sessions";
 import { setPassword, toUser, verifyLogin } from "../store/users";
 
-export const auth = new Hono<AppEnv>();
+export const auth = newRouter();
 
 const isHttps = (c: Ctx) =>
   new URL(c.req.url).protocol === "https:" || c.req.header("x-forwarded-proto") === "https";
@@ -20,11 +21,15 @@ export function startSession(c: Ctx, userId: string) {
   });
 }
 
-auth.post("/auth/login", async (c) => {
+auth.openapi(createRoute({
+  method: "post", path: "/auth/login", tags: ["Accounts"], security: SECURITY.none,
+  summary: "Sign in on the web",
+  description: "Sets the session cookie. Failed attempts per IP and username are limited.",
+  request: { body: jsonBody(z.object({ username: z.string().min(1).max(64), password: z.string().min(1).max(256) })) },
+  responses: { 200: jsonResponse(z.object({ user: User })), ...errors(400, 401, 429) },
+}), async (c) => {
   const { db, loginLimiter } = c.get("deps");
-  const body = await jsonBody(c.req.raw);
-  const username = str(body, "username", { max: 64 });
-  const password = str(body, "password", { max: 256 });
+  const { username, password } = c.req.valid("json");
   const key = `${clientIp(c)}|${username.toLowerCase()}`;
   if (!loginLimiter.allowed(key)) {
     audit(c, "auth.login_blocked", { actor: { id: null, name: username } });
@@ -39,33 +44,52 @@ auth.post("/auth/login", async (c) => {
   loginLimiter.reset(key);
   startSession(c, user.id);
   audit(c, "auth.login", { actor: { id: user.id, name: user.username } });
-  return c.json({ user: toUser(user) });
+  return c.json({ user: toUser(user) }, 200);
 });
 
-auth.post("/auth/logout", (c) => {
+auth.openapi(createRoute({
+  method: "post", path: "/auth/logout", tags: ["Accounts"], security: SECURITY.session,
+  summary: "Sign out of this browser",
+  responses: { 200: jsonResponse(Ok) },
+}), (c) => {
   const p = c.get("principal");
   if (p) audit(c, "auth.logout");
   if (p?.sessionHash) deleteSession(c.get("deps").db, p.sessionHash);
   deleteCookie(c, SESSION_COOKIE, { path: "/" });
-  return c.json({ ok: true });
+  return c.json({ ok: true as const }, 200);
 });
 
-auth.get("/me", (c) => {
+auth.openapi(createRoute({
+  method: "get", path: "/me", tags: ["Accounts"], security: SECURITY.any,
+  summary: "Who is calling",
+  responses: {
+    200: jsonResponse(z.object({
+      user: User,
+      via: z.enum(["session", "key"]),
+      scope: KeyScope.nullable().openapi({ description: "The key's scope; null for a browser session" }),
+    })),
+    ...errors(401),
+  },
+}), (c) => {
   const p = requireUser(c);
-  return c.json({ user: toUser(p.user), via: p.via, scope: p.scope });
+  return c.json({ user: toUser(p.user), via: p.via, scope: p.scope }, 200);
 });
 
-auth.post("/me/password", async (c) => {
+auth.openapi(createRoute({
+  method: "post", path: "/me/password", tags: ["Accounts"], security: SECURITY.session,
+  summary: "Change your password",
+  description: "Signs you out everywhere else and keeps this browser signed in.",
+  request: { body: jsonBody(z.object({ current: z.string().min(1).max(256), next: z.string().min(8).max(256) })) },
+  responses: { 200: jsonResponse(Ok), ...errors(400, 401, 403) },
+}), async (c) => {
   const p = requireSession(c);
   const { db } = c.get("deps");
-  const body = await jsonBody(c.req.raw);
-  const current = str(body, "current", { max: 256 });
-  const next = str(body, "next", { min: 8, max: 256 });
+  const { current, next } = c.req.valid("json");
   if (!(await verifyLogin(db, p.user.username, current))) throw unauthorized("Current password is wrong");
   await setPassword(db, p.user.id, next);
   // Sign out everywhere else; keep this browser.
   deleteUserSessions(db, p.user.id);
   startSession(c, p.user.id);
   audit(c, "auth.password_changed");
-  return c.json({ ok: true });
+  return c.json({ ok: true as const }, 200);
 });

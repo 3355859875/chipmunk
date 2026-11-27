@@ -16,7 +16,7 @@ each with its own revocable key.
 
 </div>
 
-> **Status: building M1, the enterprise foundation.** Accounts, groups and three roles, scoped API keys, the audit log, Docker deployment and the admin console work today.
+> **Status: M1, the enterprise foundation, is done.** Accounts, groups and three roles, scoped API keys, the audit log, Docker deployment, the admin console and the OpenAPI document work today.
 > File ingestion (PDF, images, video), MCP, semantic search, and email / Feishu / DingTalk notifications are on the [roadmap](docs/roadmap.md).
 
 ## What it does
@@ -24,6 +24,7 @@ each with its own revocable key.
 **For agents**
 - **Sign in like `gh auth login`.** `chipmunk login` opens your browser, you approve, and the CLI gets its own API key (loopback redirect + PKCE, or a device code without a browser).
 - **Least-privilege keys.** Read-only or read-write, optionally limited to some knowledge bases and given an expiry, revocable any time. A key never exceeds its owner.
+- **OpenAPI.** `/api/openapi.json` is generated from the route code, with a read-only API reference page in the console, for your own scripts and integrations.
 - **A Skill.** `chipmunk skill install` puts a `SKILL.md` into Claude Code, Codex and `~/.agents/skills`, telling agents to search before guessing and to cite what they found.
 
 **For the company**

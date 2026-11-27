@@ -1,30 +1,47 @@
-import { Hono } from "hono";
+import { createRoute } from "@hono/zod-openapi";
 import type { AuditEntry } from "@chipmunk/sdk";
 import { requireAdmin } from "../auth";
-import type { AppEnv, Ctx } from "../context";
-import { badRequest } from "../lib/errors";
 import { type AuditQuery, queryAudit } from "../lib/audit";
+import { SECURITY, errors, jsonResponse, newRouter, z } from "../openapi";
+import { AuditEntry as AuditEntrySchema } from "../schemas";
 
 /** The audit log: admins only, read-only. */
-export const auditRoutes = new Hono<AppEnv>();
+export const auditRoutes = newRouter();
 
 const ISO_RE = /^\d{4}-\d{2}-\d{2}(T[\d:.]+Z?)?$/;
+const day = (d: string) => z.string().regex(ISO_RE).optional().openapi({ description: d, example: "2026-11-28" });
 
-function filters(c: Ctx, limit: number): AuditQuery {
-  const q = (k: string) => c.req.query(k) || undefined;
-  for (const k of ["from", "to"]) {
-    const v = q(k);
-    if (v && !ISO_RE.test(v)) throw badRequest("invalid_field", `${k} must be a date like 2026-11-28 or an ISO time`);
-  }
-  const before = q("before") ? Number(q("before")) : undefined;
-  if (before !== undefined && !Number.isInteger(before)) throw badRequest("invalid_field", "before must be an entry id");
-  return { actor: q("actor"), action: q("action"), kbId: q("kb"), from: q("from"), to: q("to"), before, limit };
+const Filters = z.object({
+  actor: z.string().optional().openapi({ description: "User id" }),
+  action: z.string().optional().openapi({ description: "An action, or a prefix ending in \".\" such as \"agent.\"" }),
+  kb: z.string().optional().openapi({ description: "Knowledge base id" }),
+  from: day("From this date or time (inclusive)"),
+  to: day("Up to this date or time"),
+  before: z.string().regex(/^\d+$/).optional().openapi({ description: "Entries older than this id; pass `next` back to page" }),
+  limit: z.string().optional().openapi({ description: "1–200, default 50" }),
+});
+
+function filters(q: z.infer<typeof Filters>, limit: number): AuditQuery {
+  return {
+    actor: q.actor || undefined, action: q.action || undefined, kbId: q.kb || undefined,
+    from: q.from || undefined, to: q.to || undefined, before: q.before ? Number(q.before) : undefined, limit,
+  };
 }
 
-auditRoutes.get("/audit", (c) => {
+auditRoutes.openapi(createRoute({
+  method: "get", path: "/audit", tags: ["Audit"], security: SECURITY.session,
+  summary: "Search the audit log (admins)",
+  description: "Newest first. Every sign-in, permission change, key issued or revoked, document change, and agent search and read.",
+  request: { query: Filters },
+  responses: {
+    200: jsonResponse(z.object({ entries: z.array(AuditEntrySchema), next: z.number().int().nullable().openapi({ description: "Pass as before for the next page" }) })),
+    ...errors(400, 401, 403),
+  },
+}), (c) => {
   requireAdmin(c);
-  const limit = Math.min(200, Math.max(1, Number(c.req.query("limit")) || 50));
-  return c.json(queryAudit(c.get("deps").db, filters(c, limit)));
+  const q = c.req.valid("query");
+  const limit = Math.min(200, Math.max(1, Number(q.limit) || 50));
+  return c.json(queryAudit(c.get("deps").db, filters(q, limit)), 200);
 });
 
 const CSV_COLUMNS = ["id", "at", "actor", "via", "keyId", "action", "kb", "target", "detail", "ip"] as const;
@@ -41,9 +58,15 @@ const csvRow = (e: AuditEntry) => [
 ].map(csvCell).join(",");
 
 /** The same filters as /audit, as CSV, at most 100 000 rows. */
-auditRoutes.get("/audit/export.csv", (c) => {
+auditRoutes.openapi(createRoute({
+  method: "get", path: "/audit/export.csv", tags: ["Audit"], security: SECURITY.session,
+  summary: "Export the audit log as CSV (admins)",
+  description: "The same filters as /audit; UTF-8 with a BOM so Excel opens it; at most 100 000 rows.",
+  request: { query: Filters.omit({ before: true, limit: true }) },
+  responses: { 200: { description: "CSV file", content: { "text/csv": { schema: z.string() } } }, ...errors(400, 401, 403) },
+}), (c) => {
   requireAdmin(c);
-  const { entries } = queryAudit(c.get("deps").db, filters(c, 100_000));
+  const { entries } = queryAudit(c.get("deps").db, filters(c.req.valid("query"), 100_000));
   const body = "﻿" + [CSV_COLUMNS.join(","), ...entries.map(csvRow)].join("\r\n") + "\r\n";
   const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, "");
   return new Response(body, {

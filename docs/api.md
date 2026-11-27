@@ -2,11 +2,14 @@
 
 所有接口在 `/api` 下，请求和响应都是 JSON。出错时返回 `{ "error": "<错误码>", "message": "<说明>" }`，错误码见 [errors.md](errors.md)。
 
+**机器可读的完整描述**：服务端在 `GET /api/openapi.json` 提供 OpenAPI 3.1 文档（无需登录），由路由代码生成，请求校验用的是同一份 schema；仓库里的副本是 [openapi.json](openapi.json)。网页左侧菜单「API 文档」（`/docs/api`）是它的只读浏览页，不加载任何外部资源。下表是速查。
+
 鉴权方式（见 [auth.md](auth.md)）：**会话** = 网页 cookie；**Key** = `Authorization: Bearer sk-chipmunk-…`。
 
 | 方法 | 路径 | 鉴权 | 说明 |
 | --- | --- | --- | --- |
-| GET | `/health` | 无 | `{ name: "chipmunk", version }`，CLI 用它确认地址对不对 |
+| GET | `/health` | 无 | `{ name: "chipmunk", version, status, database, schema, … }`，CLI 用它确认地址对不对 |
+| GET | `/openapi.json` | 无 | OpenAPI 3.1 文档 |
 | GET | `/setup` | 无 | `{ needsSetup }` |
 | POST | `/setup` | 初始化码 | `{ token, username, password, displayName? }` 创建首个管理员并登录 |
 | POST | `/auth/login` | 无 | `{ username, password }` |

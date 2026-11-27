@@ -1,6 +1,6 @@
 import type { KnowledgeBase } from "@chipmunk/sdk";
 import {
-  ApiOutlined, AuditOutlined, BookOutlined, DashboardOutlined, DeploymentUnitOutlined, LogoutOutlined, MoonOutlined,
+  ApiOutlined, AuditOutlined, BookOutlined, DashboardOutlined, DeploymentUnitOutlined, FileTextOutlined, LogoutOutlined, MoonOutlined,
   SearchOutlined, SettingOutlined, SunOutlined, TeamOutlined, ToolOutlined, UserOutlined,
 } from "@ant-design/icons";
 import { Avatar, Button, Dropdown, Flex, Input, Layout, Menu, Segmented, Select, Tag, Tooltip, Typography } from "antd";
@@ -21,7 +21,7 @@ const { Sider, Header, Content } = Layout;
 function section(path: string): string {
   if (path === "/") return "/";
   if (path.startsWith("/kb") || path.startsWith("/doc/") || path.startsWith("/note/")) return "/kbs";
-  for (const p of ["/search", "/graph", "/agents", "/admin/members", "/admin/audit", "/admin/system", "/settings"]) {
+  for (const p of ["/search", "/graph", "/agents", "/docs/api", "/admin/members", "/admin/audit", "/admin/system", "/settings"]) {
     if (path.startsWith(p)) return p;
   }
   return "";
@@ -68,6 +68,7 @@ export function AppShell({ children, bleed }: { children: ReactNode; bleed?: boo
     { key: "/search", icon: <SearchOutlined />, label: t("Search") },
     { key: "/graph", icon: <DeploymentUnitOutlined />, label: t("Graph") },
     { key: "/agents", icon: <ApiOutlined />, label: t("Agent access") },
+    { key: "/docs/api", icon: <FileTextOutlined />, label: t("API reference") },
     ...(admin
       ? [{
           type: "group" as const, key: "admin", label: collapsed ? null : t("Administration"),

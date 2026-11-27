@@ -1,6 +1,7 @@
 import { existsSync, statSync } from "node:fs";
 import { join, normalize, resolve } from "node:path";
 import { Hono } from "hono";
+import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 import { identify, sameOrigin } from "./auth";
 import type { Config } from "./config";
@@ -9,6 +10,7 @@ import type { DB } from "./db";
 import { ApiError } from "./lib/errors";
 import { Logger } from "./lib/log";
 import { RateLimiter } from "./lib/ratelimit";
+import { describeApi, newRouter } from "./openapi";
 import { randomString, USER_CODE_ALPHABET } from "./lib/util";
 import { auditRoutes } from "./routes/audit";
 import { auth } from "./routes/auth";
@@ -74,13 +76,19 @@ export function createApp(opts: CreateAppOptions) {
 
   app.onError((err, c) => {
     if (err instanceof ApiError) return c.json({ error: err.code, message: err.message }, err.status);
+    // Hono's own body parsing: malformed JSON (400) or a body type the route does not take (415).
+    if (err instanceof HTTPException && (err.status === 400 || err.status === 415)) {
+      const e = new ApiError(err.status, "invalid_body", err.status === 415 ? "Unsupported content-type for this endpoint" : "Expected a JSON object");
+      return c.json({ error: e.code, message: e.message }, e.status);
+    }
     deps.log.error("unhandled error", { id: c.get("requestId"), error: err instanceof Error ? err.stack ?? err.message : String(err) });
     return c.json({ error: "internal", message: `Something went wrong on the server (request ${c.get("requestId")})` }, 500);
   });
 
-  const api = new Hono<AppEnv>();
+  const api = newRouter();
   api.use("*", identify, sameOrigin);
   for (const r of [system, auth, keys, cli, users, groups, kbs, docs, auditRoutes, overview]) api.route("/", r);
+  describeApi(api, opts.config.version);
   api.all("*", (c) => c.json({ error: "not_found", message: "No such endpoint" }, 404));
   app.route("/api", api);
 

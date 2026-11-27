@@ -20,6 +20,7 @@ import { Settings } from "./pages/Settings";
 const GraphPage = lazy(() => import("./pages/Graph").then((m) => ({ default: m.GraphPage })));
 const AuditPage = lazy(() => import("./pages/admin/Audit").then((m) => ({ default: m.AuditPage })));
 const Members = lazy(() => import("./pages/admin/Members").then((m) => ({ default: m.Members })));
+const ApiDocs = lazy(() => import("./pages/ApiDocs").then((m) => ({ default: m.ApiDocs })));
 const SystemPage = lazy(() => import("./pages/admin/System").then((m) => ({ default: m.SystemPage })));
 
 const Fallback = () => <Flex justify="center" style={{ paddingTop: 80 }}><Spin /></Flex>;
@@ -37,6 +38,7 @@ const ROUTES: Route[] = [
   { path: "/agents", render: () => <Agents /> },
   { path: "/keys", render: () => <Redirect to="/agents" /> },
   { path: "/settings", render: () => <Settings /> },
+  { path: "/docs/api", render: () => <ApiDocs /> },
   { path: "/admin", render: () => <Redirect to="/admin/members" />, admin: true },
   { path: "/admin/members", render: () => <Members />, admin: true },
   { path: "/admin/audit", render: () => <AuditPage />, admin: true },
