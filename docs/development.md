@@ -13,7 +13,11 @@ bun test             # 所有测试
 bun run typecheck    # 各包类型检查
 bun run build        # 构建网页（apps/web/dist）和 CLI（packages/cli/dist/chipmunk）
 bun run start        # 生产方式：服务端同时托管 apps/web/dist
+bun run e2e          # 端到端测试（先 bun run build；第一次要 bunx playwright install chromium）
+SHOTS=1 bun run e2e  # 同时重拍 docs/images 里的截图
 ```
+
+端到端测试（`e2e/app.e2e.ts`）在临时数据目录上起一个真实服务端（端口 4599），用 Chromium 走一遍：初始化、建知识库、写笔记、上传、搜索、建账号和用户组并授权、成员登录、建限定范围的 Key、批准 CLI 登录、审计日志、深色主题。失败时的截图和 trace 在 `e2e/results/`。
 
 开发时打开 http://localhost:5173 。第一次启动看服务端日志里的初始化码。
 
@@ -28,7 +32,13 @@ apps/server/src
   store/            所有 SQL：users、sessions、keys、cliauth、kbs、docs
   routes/           HTTP 路由，只做校验和调用 store
 apps/server/test    bun test，直接对 app.request() 发请求，不起端口
-apps/web/src        React 页面、组件、加载动画
+apps/web/src
+  App.tsx           路由：登录前的页面用 AuthShell，其余用 AppShell（左侧菜单 + 顶栏）
+  theme.tsx         Ant Design 主题（栗色主色、深浅色）
+  components/       AppShell、PageHeader / Loading 等通用件、花栗鼠、可选的加载动画
+  pages/            各页面；pages/admin/ 是管理员页面
+  i18n.ts errors.ts 界面文字的中文、错误码的中英文提示
+e2e/                Playwright 端到端测试
 packages/sdk        共享类型 + API 客户端
 packages/cli        chipmunk 命令行
 skills/chipmunk     Agent Skill
