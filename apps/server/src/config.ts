@@ -9,9 +9,19 @@ export interface Config {
   /** Built web app to serve at "/", if present. */
   webDist: string | null;
   version: string;
+  /** Days to keep audit entries; 0 keeps them forever. */
+  auditRetentionDays: number;
 }
 
 export const VERSION = "0.1.0";
+
+function nonNegativeInt(env: Record<string, string | undefined>, name: string, fallback: number): number {
+  const raw = env[name];
+  if (raw === undefined || raw === "") return fallback;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 0) throw new Error(`${name} must be a whole number, 0 or more: ${raw}`);
+  return n;
+}
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
   const port = Number(env.CHIPMUNK_PORT ?? 4517);
@@ -23,5 +33,6 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     publicUrl: env.CHIPMUNK_PUBLIC_URL?.replace(/\/+$/, "") || null,
     webDist: env.CHIPMUNK_WEB_DIST ?? resolve(import.meta.dir, "../../web/dist"),
     version: VERSION,
+    auditRetentionDays: nonNegativeInt(env, "CHIPMUNK_AUDIT_RETENTION_DAYS", 365),
   };
 }

@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { requireAdmin, requireSession } from "../auth";
 import type { AppEnv, Ctx } from "../context";
+import { audit } from "../lib/audit";
 import { conflict, notFound } from "../lib/errors";
 import { jsonBody, str } from "../lib/validate";
 import {
@@ -37,7 +38,9 @@ groups.post("/groups", async (c) => {
   const name = str(body, "name", { max: 64 }).trim();
   const description = str(body, "description", { optional: true, max: 500 });
   if (groupNameTaken(db, name)) throw conflict("group_name_taken", "A group with that name exists");
-  return c.json({ group: createGroup(db, { name, description }) }, 201);
+  const group = createGroup(db, { name, description });
+  audit(c, "group.created", { target: group.id, detail: { name } });
+  return c.json({ group }, 201);
 });
 
 groups.patch("/groups/:id", async (c) => {
@@ -48,12 +51,16 @@ groups.patch("/groups/:id", async (c) => {
   const name = body.name === undefined ? undefined : str(body, "name", { max: 64 }).trim();
   if (name !== undefined && groupNameTaken(db, name, g.id)) throw conflict("group_name_taken", "A group with that name exists");
   const description = body.description === undefined ? undefined : str(body, "description", { optional: true, max: 500 });
-  return c.json({ group: updateGroup(db, g.id, { name, description }) });
+  const group = updateGroup(db, g.id, { name, description });
+  audit(c, "group.updated", { target: g.id, detail: { name: group?.name, ...(name !== undefined && name !== g.name ? { from: g.name } : {}) } });
+  return c.json({ group });
 });
 
 groups.delete("/groups/:id", (c) => {
   requireAdmin(c);
-  deleteGroup(c.get("deps").db, groupOr404(c, c.req.param("id")).id);
+  const g = groupOr404(c, c.req.param("id"));
+  deleteGroup(c.get("deps").db, g.id);
+  audit(c, "group.deleted", { target: g.id, detail: { name: g.name } });
   return c.json({ ok: true });
 });
 
@@ -68,7 +75,7 @@ groups.put("/groups/:id/members/:userId", (c) => {
   const g = groupOr404(c, c.req.param("id"));
   const user = getUser(db, c.req.param("userId"));
   if (!user) throw notFound("No such user");
-  setGroupMember(db, g.id, user.id, true);
+  if (setGroupMember(db, g.id, user.id, true)) audit(c, "group.member_added", { target: g.id, detail: { group: g.name, username: user.username } });
   return c.json({ members: listGroupMembers(db, g.id) });
 });
 
@@ -76,6 +83,9 @@ groups.delete("/groups/:id/members/:userId", (c) => {
   requireAdmin(c);
   const { db } = c.get("deps");
   const g = groupOr404(c, c.req.param("id"));
-  setGroupMember(db, g.id, c.req.param("userId"), false);
+  const user = getUser(db, c.req.param("userId"));
+  if (setGroupMember(db, g.id, c.req.param("userId"), false)) {
+    audit(c, "group.member_removed", { target: g.id, detail: { group: g.name, username: user?.username ?? c.req.param("userId") } });
+  }
   return c.json({ members: listGroupMembers(db, g.id) });
 });

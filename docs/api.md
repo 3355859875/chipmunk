@@ -42,6 +42,8 @@
 | GET / PUT / DELETE | `/docs/:id` | 读 / 编辑 / 编辑 | |
 | GET | `/search?q&kb&limit` | 读 | `{ hits: [{ docId, kbSlug, title, snippet, score }] }`，命中部分用 «» 包住 |
 | GET | `/graph?kb` | 读 | `{ nodes, links }`，见 architecture.md「知识图谱」 |
+| GET | `/audit?actor&action&kb&from&to&before&limit` | 管理员 | `{ entries, next }`，新的在前；`action` 以 `.` 结尾时按前缀筛（如 `agent.`）；翻页把 `next` 作为 `before` 传回 |
+| GET | `/audit/export.csv` | 管理员 | 同样的筛选条件，导出 CSV（UTF-8 带 BOM，Excel 直接打开），最多 10 万行 |
 
 知识库角色有三档：reader（读者）只读；editor（编辑）还能增删改文档；manager（管理者）还能管成员和设置。一个人的角色取个人角色和所在用户组角色中**最高**的那个；管理员在所有知识库上都是 manager。「读」= 任一角色；「编辑」= editor 或 manager；「管理者」= manager，且只能在网页会话里操作，API Key 不行。看不到的知识库和文档一律 404。
 

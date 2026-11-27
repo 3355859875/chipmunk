@@ -65,6 +65,26 @@ CLI: 显示「在任意设备打开 <verificationUri>，输入 BCDF-GHJK」，�
 - `userCode` 只用 20 个不易看错的辅音字母，大小写、空格、横线都不敏感。
 - `verificationUri` 优先用 `CHIPMUNK_PUBLIC_URL`，服务端在反向代理后面时要设置它。
 
+## 审计日志
+
+所有改变账号、权限、内容的操作，以及 Agent 用 API Key 做的查询和读取，都追加到 `audit_log`：
+
+| 动作 | 什么时候记 |
+| --- | --- |
+| `auth.setup` / `auth.login` / `auth.logout` / `auth.password_changed` | 初始化、登录、退出、改密码 |
+| `auth.login_failed` / `auth.login_blocked` | 用户名或密码错；失败太多被暂时拒绝（记尝试的用户名） |
+| `user.created` / `user.updated` | 管理员建号；改角色、停用、改显示名、重置密码 |
+| `group.created` / `updated` / `deleted` / `member_added` / `member_removed` | 用户组变化 |
+| `kb.created` / `updated` / `deleted` / `member_set` / `group_set` | 知识库与成员、用户组授权 |
+| `key.issued` / `key.revoked` | 发 key（网页或 CLI，含范围、限定的知识库、过期时间）、吊销 |
+| `doc.created` / `doc.updated` / `doc.deleted` | 文档增删改 |
+| `agent.search` / `agent.read` | 用 API Key 搜索（查询词、命中数）和读文档；网页上浏览不记 |
+
+- 每条记：时间、操作人、方式（会话 / Key / 匿名）、Key id、知识库、对象、细节、IP。
+- **只追加**：数据库触发器拒绝修改；只有保留期清理会删除旧条目（`CHIPMUNK_AUDIT_RETENTION_DAYS`，默认 365 天，0 = 永久保留）。
+- 不设外键：用户、Key、知识库删掉以后，记录仍在。
+- 只有管理员能看和导出；导出的 CSV 把以 `=`、`+`、`-`、`@` 开头的单元格前面加 `'`，防止在表格软件里被当成公式。
+
 ## 威胁与对策一览
 
 | 风险 | 对策 |

@@ -7,6 +7,7 @@ import { USERNAME_RE, jsonBody, oneOf, str } from "../lib/validate";
 import { deleteUserSessions } from "../store/sessions";
 import { countActiveAdmins, createUser, findUserByName, getUser, listUsers, setPassword, toUser } from "../store/users";
 import { nowIso } from "../lib/util";
+import { audit } from "../lib/audit";
 
 /** Admin-only account management. */
 export const users = new Hono<AppEnv>();
@@ -25,7 +26,9 @@ users.post("/users", async (c) => {
   const displayName = str(body, "displayName", { optional: true, max: 64 });
   const role = oneOf<Role>(body, "role", ["admin", "member"], "member");
   if (findUserByName(db, username)) throw conflict("username_taken", "That username is taken");
-  return c.json({ user: toUser(await createUser(db, { username, password, displayName, role })) }, 201);
+  const user = await createUser(db, { username, password, displayName, role });
+  audit(c, "user.created", { target: user.id, detail: { username, role } });
+  return c.json({ user: toUser(user) }, 201);
 });
 
 users.patch("/users/:id", async (c) => {
@@ -52,5 +55,11 @@ users.patch("/users/:id", async (c) => {
     await setPassword(db, target.id, str(body, "password", { min: 8, max: 256 }));
     deleteUserSessions(db, target.id);
   }
+  const changed: Record<string, unknown> = { username: target.username };
+  if (role !== target.role) changed.role = role;
+  if (disabled !== (target.disabled_at !== null)) changed.disabled = disabled;
+  if (body.displayName !== undefined) changed.displayName = body.displayName;
+  if (body.password !== undefined) changed.passwordReset = true;
+  audit(c, "user.updated", { target: target.id, detail: changed });
   return c.json({ user: toUser(getUser(db, target.id)!) });
 });

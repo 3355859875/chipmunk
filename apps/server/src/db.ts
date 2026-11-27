@@ -177,6 +177,31 @@ const MIGRATIONS: string[] = [
   ALTER TABLE device_codes ADD COLUMN kb_refs TEXT;
   ALTER TABLE device_codes ADD COLUMN ttl_days INTEGER;
   `,
+  // v4: the audit log. No foreign keys: entries outlive the users, keys and
+  // knowledge bases they mention. Rows are never changed; old ones are
+  // only removed by the retention purge.
+  `
+  CREATE TABLE audit_log (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    at         TEXT NOT NULL,
+    actor_id   TEXT,
+    actor_name TEXT,
+    via        TEXT NOT NULL CHECK (via IN ('session', 'key', 'anonymous', 'system')),
+    key_id     TEXT,
+    action     TEXT NOT NULL,
+    kb_id      TEXT,
+    target     TEXT,
+    detail     TEXT,
+    ip         TEXT
+  );
+  CREATE INDEX audit_at ON audit_log(at);
+  CREATE INDEX audit_actor ON audit_log(actor_id, id);
+  CREATE INDEX audit_action ON audit_log(action, id);
+  CREATE INDEX audit_kb ON audit_log(kb_id, id);
+  CREATE TRIGGER audit_no_update BEFORE UPDATE ON audit_log BEGIN
+    SELECT RAISE(ABORT, 'audit_log is append-only');
+  END;
+  `,
 ];
 
 export function openDb(path: string): DB {

@@ -10,7 +10,8 @@ import {
 } from "../store/cliauth";
 import { issueKey, type GrantRequest } from "../store/keys";
 import { getUser } from "../store/users";
-import { parseGrant, resolveGrant } from "./keys";
+import { audit } from "../lib/audit";
+import { keyDetail, parseGrant, resolveGrant } from "./keys";
 
 /**
  * How the CLI gets an API key (see docs/auth.md):
@@ -35,6 +36,7 @@ function issueFor(c: Ctx, userId: string, keyName: string, req: GrantRequest): I
   // Resolved now, with the user's access at the moment the key is made.
   const grant = resolveGrant(db, { user, limitKeyId: null }, req);
   const { key, info } = issueKey(db, user.id, keyName, grant);
+  audit(c, "key.issued", { actor: { id: user.id, name: user.username }, via: "anonymous", target: info.id, detail: keyDetail(info, "cli") });
   return { key, info, user: { id: user.id, username: user.username, role: user.role } };
 }
 

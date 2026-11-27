@@ -4,6 +4,7 @@ import { badRequest, conflict, forbidden } from "../lib/errors";
 import { safeEqual } from "../lib/util";
 import { USERNAME_RE, jsonBody, str } from "../lib/validate";
 import { countUsers, createUser } from "../store/users";
+import { audit } from "../lib/audit";
 import { startSession } from "./auth";
 
 export const system = new Hono<AppEnv>();
@@ -26,5 +27,6 @@ system.post("/setup", async (c) => {
   const user = await createUser(db, { username, password, displayName, role: "admin" });
   setup.token = null;
   startSession(c, user.id);
+  audit(c, "auth.setup", { actor: { id: user.id, name: user.username }, target: user.id });
   return c.json({ ok: true }, 201);
 });

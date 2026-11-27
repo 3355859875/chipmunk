@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { KbRole, KnowledgeBase } from "@chipmunk/sdk";
 import { requireAdmin, requireSession, requireUser, requireWriteScope, viewer, viewerOf } from "../auth";
 import type { AppEnv, Ctx } from "../context";
+import { audit } from "../lib/audit";
 import { ApiError, badRequest, conflict, forbidden, notFound } from "../lib/errors";
 import { SLUG_RE, asObject, jsonBody, oneOf, str } from "../lib/validate";
 import { createDoc, deriveTitle, listDocs } from "../store/docs";
@@ -44,6 +45,7 @@ kbs.post("/kbs", async (c) => {
   const description = str(body, "description", { optional: true, max: 500 });
   if (slugTaken(db, slug)) throw conflict("slug_taken", "That slug is taken");
   const id = createKb(db, { slug, name, description }, p.user.id);
+  audit(c, "kb.created", { kbId: id, target: id, detail: { slug, name } });
   return c.json({ kb: getKbFor(db, viewerOf(p), id) }, 201);
 });
 
@@ -52,16 +54,20 @@ kbs.get("/kbs/:ref", (c) => c.json({ kb: kbOr404(c, c.req.param("ref")) }));
 kbs.patch("/kbs/:ref", async (c) => {
   const kb = managedKb(c, c.req.param("ref"));
   const body = await jsonBody(c.req.raw);
-  updateKb(c.get("deps").db, kb.id, {
+  const patch = {
     name: body.name === undefined ? undefined : str(body, "name", { max: 80 }),
     description: body.description === undefined ? undefined : str(body, "description", { optional: true, max: 500 }),
-  });
+  };
+  updateKb(c.get("deps").db, kb.id, patch);
+  audit(c, "kb.updated", { kbId: kb.id, target: kb.id, detail: { slug: kb.slug, ...patch } });
   return c.json({ kb: kbOr404(c, kb.id) });
 });
 
 kbs.delete("/kbs/:ref", (c) => {
   requireAdmin(c);
-  deleteKb(c.get("deps").db, kbOr404(c, c.req.param("ref")).id);
+  const kb = kbOr404(c, c.req.param("ref"));
+  deleteKb(c.get("deps").db, kb.id);
+  audit(c, "kb.deleted", { kbId: kb.id, target: kb.id, detail: { slug: kb.slug, name: kb.name } });
   return c.json({ ok: true });
 });
 
@@ -78,7 +84,9 @@ kbs.put("/kbs/:ref/members", async (c) => {
   const body = await jsonBody(c.req.raw);
   const user = getUser(db, str(body, "userId"));
   if (!user) throw notFound("No such user");
-  setMember(db, kb.id, user.id, roleOrNull(body));
+  const role = roleOrNull(body);
+  setMember(db, kb.id, user.id, role);
+  audit(c, "kb.member_set", { kbId: kb.id, target: user.id, detail: { slug: kb.slug, username: user.username, role } });
   return c.json({ members: listMembers(db, kb.id), groups: listGroupGrants(db, kb.id) });
 });
 
@@ -88,7 +96,9 @@ kbs.put("/kbs/:ref/groups", async (c) => {
   const body = await jsonBody(c.req.raw);
   const group = getGroup(db, str(body, "groupId"));
   if (!group) throw notFound("No such group");
-  setGroupGrant(db, kb.id, group.id, roleOrNull(body));
+  const role = roleOrNull(body);
+  setGroupGrant(db, kb.id, group.id, role);
+  audit(c, "kb.group_set", { kbId: kb.id, target: group.id, detail: { slug: kb.slug, group: group.name, role } });
   return c.json({ members: listMembers(db, kb.id), groups: listGroupGrants(db, kb.id) });
 });
 
@@ -120,5 +130,6 @@ kbs.post("/kbs/:ref/docs", async (c) => {
     title = str(body, "title", { optional: true, max: 200 });
   }
   const doc = createDoc(c.get("deps").db, kb.id, { title: title.trim() || deriveTitle(content, filename), content, filename }, p.user.id);
+  audit(c, "doc.created", { kbId: kb.id, target: doc.id, detail: { title: doc.title, bytes: new TextEncoder().encode(content).length } });
   return c.json({ doc }, 201);
 });

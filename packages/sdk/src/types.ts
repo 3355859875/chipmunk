@@ -139,3 +139,20 @@ export interface ApiErrorBody {
   error: string;
   message?: string;
 }
+
+/** One line of the audit log. */
+export interface AuditEntry {
+  id: number;
+  at: string;
+  /** null for anonymous calls; id is null for a failed sign-in with an unknown name. */
+  actor: { id: string | null; name: string } | null;
+  via: "session" | "key" | "anonymous" | "system";
+  keyId: string | null;
+  /** e.g. "auth.login", "kb.member_set", "doc.created", "agent.search" */
+  action: string;
+  /** name is null once the knowledge base is deleted */
+  kb: { id: string; name: string | null } | null;
+  target: string | null;
+  detail: Record<string, unknown> | null;
+  ip: string | null;
+}
