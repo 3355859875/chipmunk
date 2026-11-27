@@ -1,0 +1,12 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.DS_Store
+# runtime data: database, uploads, secrets
+data/
+*.db
+*.db-*
+.env
+.env.*
+!.env.example
+coverage/
