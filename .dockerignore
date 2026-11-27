@@ -1,0 +1,16 @@
+.git
+.github
+**/node_modules
+**/dist
+**/data
+**/*.db
+**/*.db-*
+.env
+.env.*
+!.env.example
+docs
+设计
+*.md
+!apps/**/*.md
+!packages/**/*.md
+!skills/**/*.md

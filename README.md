@@ -40,7 +40,15 @@ Claude Code、Codex 等 Agent 通过命令行和 Skill 查询、添加，每把 
 
 ## 快速开始
 
-需要 [Bun](https://bun.sh) 1.4+。
+用 Docker（推荐，详见 [部署文档](docs/deploy.md)）：
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/3355859875/chipmunk/main/scripts/install.sh | sh
+```
+
+脚本公开在 [`scripts/install.sh`](scripts/install.sh)，只检查 Docker、写入 `docker-compose.yml`、启动容器并打印初始化码。
+
+从源码运行，需要 [Bun](https://bun.sh) 1.4+：
 
 ```sh
 git clone <本仓库地址> chipmunk && cd chipmunk
@@ -63,7 +71,7 @@ chipmunk search "回滚" --json                             # Agent 会这样查
 
 ## 文档
 
-[架构](docs/architecture.md) · [鉴权](docs/auth.md) · [API](docs/api.md) · [错误码](docs/errors.md) · [命令行与 Skill](docs/cli.md) · [网页设计](docs/ui.md) · [运维](docs/operations.md) · [开发](docs/development.md) · [路线图](docs/roadmap.md) · [决策记录](docs/decisions/)
+[架构](docs/architecture.md) · [鉴权](docs/auth.md) · [API](docs/api.md) · [错误码](docs/errors.md) · [命令行与 Skill](docs/cli.md) · [网页设计](docs/ui.md) · [部署](docs/deploy.md) · [运维](docs/operations.md) · [开发](docs/development.md) · [路线图](docs/roadmap.md) · [决策记录](docs/decisions/)
 
 欢迎提 Issue 和 PR，请先看 [CONTRIBUTING.md](CONTRIBUTING.md)；安全问题请按 [SECURITY.md](SECURITY.md) 私下报告。
 

@@ -20,3 +20,31 @@ jobs:
       - run: bun run typecheck
       - run: bun test
       - run: bun run build
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build the image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: chipmunk:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Start it and wait for a healthy answer
+        run: |
+          docker run -d --name chipmunk -p 4517:4517 chipmunk:ci
+          for i in $(seq 1 30); do
+            if curl -fs http://127.0.0.1:4517/api/health; then echo; break; fi
+            sleep 1
+          done
+          curl -fs http://127.0.0.1:4517/api/health | grep -q '"status":"ok"'
+          curl -fs http://127.0.0.1:4517/ | grep -qi '<div id="root">'
+          docker logs chipmunk 2>&1 | grep -q '"setupCode"'
+          docker exec chipmunk bun apps/server/src/admin.ts backup
+      - name: Show logs on failure
+        if: failure()
+        run: docker logs chipmunk || true

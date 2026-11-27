@@ -8,6 +8,7 @@
 | [errors.md](errors.md) | 错误码表 |
 | [cli.md](cli.md) | `chipmunk` 命令行与 Agent Skill |
 | [ui.md](ui.md) | 网页的设计语言、加载动画规格 |
+| [deploy.md](deploy.md) | Docker 部署、一行安装、国内网络、升级、发布镜像 |
 | [operations.md](operations.md) | 配置、健康检查、日志、备份与恢复、升级 |
 | [development.md](development.md) | 本地开发、测试、目录结构、提交约定 |
 | [roadmap.md](roadmap.md) | 路线图 |

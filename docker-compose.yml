@@ -1,0 +1,19 @@
+# Chipmunk with Docker Compose:
+#   docker compose up -d
+#   docker compose logs chipmunk | grep -i setup     # the first-run setup code
+# Settings go in a .env file beside this one (see .env.example); data stays
+# in the chipmunk-data volume across upgrades.
+services:
+  chipmunk:
+    image: ${CHIPMUNK_IMAGE:-ghcr.io/3355859875/chipmunk}:${CHIPMUNK_VERSION:-latest}
+    restart: unless-stopped
+    ports:
+      - "${CHIPMUNK_BIND:-0.0.0.0}:${CHIPMUNK_PORT:-4517}:4517"
+    environment:
+      CHIPMUNK_PUBLIC_URL: ${CHIPMUNK_PUBLIC_URL:-}
+      CHIPMUNK_AUDIT_RETENTION_DAYS: ${CHIPMUNK_AUDIT_RETENTION_DAYS:-365}
+    volumes:
+      - chipmunk-data:/data
+
+volumes:
+  chipmunk-data:
