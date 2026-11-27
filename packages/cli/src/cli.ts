@@ -28,7 +28,8 @@ export class Exit extends Error {
 const HELP = `chipmunk ${VERSION} — talk to a Chipmunk knowledge base
 
 Usage:
-  chipmunk login [--server URL] [--device] [--scope read|write] [--name NAME] [--no-browser]
+  chipmunk login [--server URL] [--device] [--scope read|write] [--kb SLUG,SLUG] [--expires DAYS]
+                 [--name NAME] [--no-browser]
   chipmunk logout                       revoke this machine's key and forget it
   chipmunk whoami                       who the saved key belongs to
   chipmunk kb list                      knowledge bases you can read
@@ -49,6 +50,7 @@ const OPTIONS = {
   "no-browser": { type: "boolean" },
   kb: { type: "string" },
   limit: { type: "string" },
+  expires: { type: "string" },
   title: { type: "string" },
   agent: { type: "string" },
   dir: { type: "string" },
@@ -85,6 +87,9 @@ export async function run(argv: string[], io: IO): Promise<number> {
         const server = normalizeServer(raw);
         const scope = (f.scope ?? "read") as KeyScope;
         if (scope !== "read" && scope !== "write") throw new Exit(2, "--scope must be read or write");
+        const kbs = f.kb ? f.kb.split(",").map((s) => s.trim()).filter(Boolean) : undefined;
+        const ttlDays = f.expires === undefined ? undefined : Number(f.expires);
+        if (ttlDays !== undefined && (!Number.isInteger(ttlDays) || ttlDays < 1)) throw new Exit(2, "--expires is a number of days, 1 or more");
 
         const health = await new ChipmunkClient({ server, fetch: io.fetch }).health().catch(() => null);
         if (health?.name !== "chipmunk") throw new Exit(1, `No Chipmunk server answers at ${server}`);
@@ -92,7 +97,7 @@ export async function run(argv: string[], io: IO): Promise<number> {
         const device = f.device || looksHeadless(io.env);
         if (device && !f.device) io.err("No browser here (SSH or no display), so using a device code. Pass --device to skip this note.");
         const opts = {
-          server, scope, name: f.name, fetch: io.fetch, log: io.err,
+          server, scope, kbs, ttlDays, name: f.name, fetch: io.fetch, log: io.err,
           open: f["no-browser"] ? async () => false : io.open,
         };
         const issued = device ? await loginWithDevice(opts) : await loginWithBrowser(opts);

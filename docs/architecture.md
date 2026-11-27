@@ -34,17 +34,20 @@ Chipmunk（花栗鼠知识库）是企业私有部署的 Agent 知识库（定�
 ```
 users ─┬─< sessions          浏览器会话，只存 cookie 的 SHA-256
        ├─< api_keys          sk-chipmunk-…，只存 SHA-256，可吊销，read / write 两种范围
-       ├─< kb_members >─┐    某人对某个知识库是 reader 还是 editor
-       │                │
-knowledge_bases ────────┘
+       ├─< kb_members >─┐    某人对某个知识库的角色：reader / editor / manager
+       ├─< group_members >─ groups ─< kb_group_grants >─┤   用户组（部门）对知识库的角色
+       │                                                │
+knowledge_bases ────────────────────────────────────────┘
+       └─ kb_access（视图）   每人在每个库上的实际角色 = 个人与所在组的最高者
+api_keys ─< api_key_kbs      限定了知识库的 key 能访问哪些库；key 可设 expires_at
        └─< documents ── documents_fts（FTS5 trigram 全文索引，触发器维护）
 auth_codes / device_codes    CLI 登录过程中的一次性凭证
 ```
 
 权限规则：
 
-- `admin` 可以读写所有知识库、管理账号和成员；`member` 只能看到被加入的知识库，`reader` 只读，`editor` 可增删改文档。
-- 权限过滤**写在检索 SQL 里面**（`readableKbFilter`），不是查完再筛；看不到的知识库，在搜索、图谱、文档接口里都等同于不存在（返回 404 而不是 403，不泄露存在性）。
+- `admin` 可以读写所有知识库、管理账号、用户组和成员；`member` 只能看到自己或所在用户组被授权的知识库：`reader` 只读，`editor` 可增删改文档，`manager` 还能管这个库的成员和设置。
+- 权限过滤**写在检索 SQL 里面**（`readableKbFilter`，基于 `kb_access` 视图，限定了知识库的 key 再叠加 `api_key_kbs`），不是查完再筛；看不到的知识库，在搜索、图谱、文档接口里都等同于不存在（返回 404 而不是 403，不泄露存在性）。
 - API Key 的权限 = 所属用户的权限，再叠加 key 的范围：`read` 只能读，`write` 才能增改文档。账号、成员、Key 的管理只能在网页会话里做。
 
 ## 检索（v0.1）

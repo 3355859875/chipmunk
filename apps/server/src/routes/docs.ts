@@ -1,10 +1,10 @@
 import { Hono } from "hono";
-import { requireUser, requireWriteScope } from "../auth";
+import { requireUser, requireWriteScope, viewerOf } from "../auth";
 import type { AppEnv, Ctx } from "../context";
 import { forbidden, notFound } from "../lib/errors";
 import { jsonBody, str } from "../lib/validate";
 import { buildGraph, deleteDoc, getDoc, search, updateDoc } from "../store/docs";
-import { getKbFor } from "../store/kbs";
+import { canEdit, getKbFor } from "../store/kbs";
 import { kbOr404 } from "./kbs";
 
 export const docs = new Hono<AppEnv>();
@@ -13,11 +13,11 @@ function docFor(c: Ctx, id: string, edit = false) {
   const p = requireUser(c);
   const { db } = c.get("deps");
   const doc = getDoc(db, id);
-  const kb = doc && getKbFor(db, p.user, doc.kbId);
+  const kb = doc && getKbFor(db, viewerOf(p), doc.kbId);
   if (!doc || !kb) throw notFound("No such document, or you cannot read it");
   if (edit) {
     requireWriteScope(p);
-    if (kb.access !== "editor") throw forbidden("You can read this document but not change it");
+    if (!canEdit(kb.access)) throw forbidden("You can read this document but not change it");
   }
   return doc;
 }
@@ -46,12 +46,12 @@ docs.get("/search", (c) => {
   const kbRef = c.req.query("kb");
   const kbId = kbRef ? kbOr404(c, kbRef).id : undefined;
   const limit = Math.min(50, Math.max(1, Number(c.req.query("limit")) || 10));
-  return c.json({ hits: search(c.get("deps").db, p.user, q.slice(0, 200), { kbId, limit }) });
+  return c.json({ hits: search(c.get("deps").db, viewerOf(p), q.slice(0, 200), { kbId, limit }) });
 });
 
 docs.get("/graph", (c) => {
   const p = requireUser(c);
   const kbRef = c.req.query("kb");
   const kbId = kbRef ? kbOr404(c, kbRef).id : undefined;
-  return c.json(buildGraph(c.get("deps").db, p.user, kbId));
+  return c.json(buildGraph(c.get("deps").db, viewerOf(p), kbId));
 });

@@ -35,7 +35,7 @@ export function Home() {
               <div className="foot">
                 <span className="mono">{kb.slug}</span><span>·</span><span>{t("{n} docs", { n: kb.docCount })}</span>
                 <span className="spacer" />
-                <span className={`badge${kb.access === "editor" ? " accent" : ""}`}>{kb.access === "editor" ? t("editor") : t("reader")}</span>
+                <span className={`badge${kb.access !== "reader" ? " accent" : ""}`}>{t(kb.access)}</span>
               </div>
             </Link>
           ))}

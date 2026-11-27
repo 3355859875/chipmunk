@@ -19,6 +19,8 @@
 - 格式 `sk-chipmunk-` + 40 位 base62（约 238 bit 随机）。独有前缀方便泄露扫描识别。
 - 只在创建时显示一次；数据库存 SHA-256（key 本身熵足够高，不需要慢哈希）和前 16 位预览。
 - 每把 key 有名字（默认「主机名 (cli)」）、范围（`read` / `write`）、最近使用时间，可在网页「API Key」页吊销；`chipmunk logout` 会让 key 吊销自己。
+- **限定知识库**：创建时可以只给几个知识库（`chipmunk login --kb pv,ops`）。key 能看到的 = 用户自己能看到的 ∩ 这个列表；用户之后失去某个库的权限，key 也随之失去。列表里填了自己读不到的库，直接拒绝（`invalid_kb`），不会悄悄忽略。
+- **过期时间**：可选，1–3650 天（`--expires 90`）。过期后请求返回 401 `key_expired`，CLI 提示重新登录。
 - 请求头：`Authorization: Bearer sk-chipmunk-…`。带了无效 key 一律 401，不会回退到 cookie。
 - key 不能管理账号、成员和其他 key（这些只能在网页里做）。
 

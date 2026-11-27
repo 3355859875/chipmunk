@@ -18,7 +18,7 @@ export function Kb({ slug }: { slug: string }) {
   const [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const k = kb.data;
-  const canEdit = k?.access === "editor";
+  const canEdit = !!k && k.access !== "reader";
 
   const upload = async (files: FileList | null) => {
     if (!files?.length) return;

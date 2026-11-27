@@ -113,6 +113,70 @@ const MIGRATIONS: string[] = [
     INSERT INTO documents_fts(rowid, title, content) VALUES (new.seq, new.title, new.content);
   END;
   `,
+  // v2: groups (departments), a third knowledge-base role, grants to groups.
+  `
+  CREATE TABLE groups (
+    id          TEXT PRIMARY KEY,
+    name        TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    description TEXT NOT NULL DEFAULT '',
+    created_at  TEXT NOT NULL
+  );
+
+  CREATE TABLE group_members (
+    group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    user_id  TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    PRIMARY KEY (group_id, user_id)
+  );
+  CREATE INDEX group_members_user ON group_members(user_id);
+
+  -- SQLite cannot change a CHECK in place: rebuild kb_members with 'manager'.
+  CREATE TABLE kb_members_v2 (
+    kb_id   TEXT NOT NULL REFERENCES knowledge_bases(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    role    TEXT NOT NULL CHECK (role IN ('reader', 'editor', 'manager')),
+    PRIMARY KEY (kb_id, user_id)
+  );
+  INSERT INTO kb_members_v2 (kb_id, user_id, role) SELECT kb_id, user_id, role FROM kb_members;
+  DROP TABLE kb_members;
+  ALTER TABLE kb_members_v2 RENAME TO kb_members;
+  CREATE INDEX kb_members_user ON kb_members(user_id);
+
+  CREATE TABLE kb_group_grants (
+    kb_id    TEXT NOT NULL REFERENCES knowledge_bases(id) ON DELETE CASCADE,
+    group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    role     TEXT NOT NULL CHECK (role IN ('reader', 'editor', 'manager')),
+    PRIMARY KEY (kb_id, group_id)
+  );
+  CREATE INDEX kb_group_grants_group ON kb_group_grants(group_id);
+
+  -- Effective access of a user to a knowledge base: the highest of their own
+  -- role and the roles of their groups (1 reader, 2 editor, 3 manager).
+  -- Admins are not listed here; they may do everything.
+  CREATE VIEW kb_access AS
+    SELECT kb_id, user_id, MAX(rank) AS rank FROM (
+      SELECT kb_id, user_id, CASE role WHEN 'manager' THEN 3 WHEN 'editor' THEN 2 ELSE 1 END AS rank
+      FROM kb_members
+      UNION ALL
+      SELECT g.kb_id, gm.user_id, CASE g.role WHEN 'manager' THEN 3 WHEN 'editor' THEN 2 ELSE 1 END
+      FROM kb_group_grants g JOIN group_members gm ON gm.group_id = g.group_id
+    ) GROUP BY kb_id, user_id;
+  `,
+  // v3: keys may expire and may be limited to some knowledge bases.
+  `
+  ALTER TABLE api_keys ADD COLUMN expires_at TEXT;
+  ALTER TABLE api_keys ADD COLUMN kb_limited INTEGER NOT NULL DEFAULT 0;
+  -- For kb_limited keys: the knowledge bases they may reach (still within the user's own access).
+  CREATE TABLE api_key_kbs (
+    key_id TEXT NOT NULL REFERENCES api_keys(id) ON DELETE CASCADE,
+    kb_id  TEXT NOT NULL REFERENCES knowledge_bases(id) ON DELETE CASCADE,
+    PRIMARY KEY (key_id, kb_id)
+  );
+  -- What a CLI login asked for: a JSON array of knowledge-base refs (NULL = all) and a lifetime.
+  ALTER TABLE auth_codes ADD COLUMN kb_refs TEXT;
+  ALTER TABLE auth_codes ADD COLUMN ttl_days INTEGER;
+  ALTER TABLE device_codes ADD COLUMN kb_refs TEXT;
+  ALTER TABLE device_codes ADD COLUMN ttl_days INTEGER;
+  `,
 ];
 
 export function openDb(path: string): DB {
@@ -122,9 +186,10 @@ export function openDb(path: string): DB {
   return db;
 }
 
-export function migrate(db: DB) {
+/** Brings the schema up to `target` (default: the latest). */
+export function migrate(db: DB, target = MIGRATIONS.length) {
   const { user_version: current } = db.query("PRAGMA user_version").get() as { user_version: number };
-  for (let v = current; v < MIGRATIONS.length; v++) {
+  for (let v = current; v < Math.min(target, MIGRATIONS.length); v++) {
     db.transaction(() => {
       db.exec(MIGRATIONS[v]!);
       db.exec(`PRAGMA user_version = ${v + 1}`);

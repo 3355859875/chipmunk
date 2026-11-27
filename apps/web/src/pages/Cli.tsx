@@ -6,13 +6,15 @@ import { t } from "../i18n";
 import { useLocation } from "../router";
 import { useUser } from "../session";
 
-function Grant({ name, scope }: { name: string; scope: string }) {
+function Grant({ name, scope, kbs, ttlDays }: { name: string; scope: string; kbs: string[] | null; ttlDays: number | null }) {
   const user = useUser();
   return (
     <div className="grant">
       <div><span>{t("Device")}</span><b>{name}</b></div>
       <div><span>{t("Account")}</span><b>{user.displayName} (@{user.username})</b></div>
       <div><span>{t("Access")}</span><b>{scope === "write" ? t("Read and add documents") : t("Read only")}</b></div>
+      <div><span>{t("Knowledge bases")}</span><b>{kbs?.length ? kbs.join(", ") : t("All you can read")}</b></div>
+      <div><span>{t("Expires")}</span><b>{ttlDays ? t("In {n} days").replace("{n}", String(ttlDays)) : t("Never")}</b></div>
     </div>
   );
 }
@@ -32,7 +34,12 @@ function Done({ ok, text }: { ok: boolean; text: string }) {
 /** Opened by `chipmunk login`: approve, and the browser hands the code back to the CLI. */
 export function CliAuthorize() {
   const { query } = useLocation();
-  const p = { port: Number(query.get("port")), state: query.get("state") ?? "", challenge: query.get("challenge") ?? "", name: query.get("name") ?? "", scope: query.get("scope") ?? "read" };
+  const kbs = query.get("kbs")?.split(",").filter(Boolean) ?? null;
+  const ttl = Number(query.get("ttl")) || null;
+  const p = {
+    port: Number(query.get("port")), state: query.get("state") ?? "", challenge: query.get("challenge") ?? "",
+    name: query.get("name") ?? "", scope: query.get("scope") ?? "read", kbs: kbs?.length ? kbs : null, ttlDays: ttl,
+  };
   const [err, setErr] = useState<unknown>(null);
   const [result, setResult] = useState<"approved" | "denied" | null>(null);
   const valid = p.port > 0 && p.state && p.challenge && p.name;
@@ -59,7 +66,7 @@ export function CliAuthorize() {
         <ErrorBox error={err} />
         {valid ? (
           <>
-            <Grant name={p.name} scope={p.scope} />
+            <Grant name={p.name} scope={p.scope} kbs={p.kbs} ttlDays={p.ttlDays} />
             <p className="muted small">{t("Only approve if you just ran chipmunk login yourself. You can revoke the key any time under API keys.")}</p>
             <div style={{ display: "flex", gap: 10, marginTop: 18 }}>
               <button className="btn big" style={{ flex: 1 }} onClick={() => setResult("denied")}>{t("Deny")}</button>
@@ -76,7 +83,7 @@ export function CliAuthorize() {
 export function CliDevice() {
   const { query } = useLocation();
   const [code, setCode] = useState(query.get("code") ?? "");
-  const [found, setFound] = useState<{ userCode: string; keyName: string; scope: string } | null>(null);
+  const [found, setFound] = useState<{ userCode: string; keyName: string; scope: string; kbs: string[] | null; ttlDays: number | null } | null>(null);
   const [err, setErr] = useState<unknown>(null);
   const [result, setResult] = useState<"approved" | "denied" | null>(null);
 
@@ -115,7 +122,7 @@ export function CliDevice() {
           </form>
         ) : (
           <>
-            <Grant name={found.keyName} scope={found.scope} />
+            <Grant name={found.keyName} scope={found.scope} kbs={found.kbs} ttlDays={found.ttlDays} />
             <div style={{ display: "flex", gap: 10 }}>
               <button className="btn big" style={{ flex: 1 }} onClick={() => decide(false)}>{t("Deny")}</button>
               <button className="btn primary big" style={{ flex: 1 }} onClick={() => decide(true)}>{t("Approve")}</button>

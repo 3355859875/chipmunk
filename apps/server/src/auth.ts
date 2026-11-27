@@ -1,7 +1,8 @@
 import type { MiddlewareHandler } from "hono";
 import { getCookie } from "hono/cookie";
 import type { AppEnv, Ctx, Principal } from "./context";
-import { forbidden, unauthorized } from "./lib/errors";
+import { ApiError, forbidden, unauthorized } from "./lib/errors";
+import type { Viewer } from "./store/kbs";
 import { lookupKey } from "./store/keys";
 import { SESSION_COOKIE, sessionUserId } from "./store/sessions";
 import { getUser } from "./store/users";
@@ -13,17 +14,20 @@ export const identify: MiddlewareHandler<AppEnv> = async (c, next) => {
   const auth = c.req.header("authorization");
   if (auth) {
     const m = auth.match(/^Bearer\s+(\S+)$/i);
-    const key = m ? lookupKey(db, m[1]!) : null;
+    const key = m ? lookupKey(db, m[1]!) : ({ ok: false, reason: "invalid" } as const);
     // A bad key is an error, never a silent fallback to the cookie.
-    if (!key) throw unauthorized("Invalid or revoked API key");
+    if (!key.ok) {
+      if (key.reason === "expired") throw new ApiError(401, "key_expired", "This API key has expired; run chipmunk login again");
+      throw unauthorized("Invalid or revoked API key");
+    }
     const user = getUser(db, key.userId);
     if (!user || user.disabled_at) throw unauthorized("This key's user is disabled");
-    principal = { user, via: "key", scope: key.scope, keyId: key.id, sessionHash: null };
+    principal = { user, via: "key", scope: key.scope, keyId: key.id, kbLimited: key.kbLimited, sessionHash: null };
   } else {
     const token = getCookie(c, SESSION_COOKIE);
     const s = token ? sessionUserId(db, token) : null;
     const user = s ? getUser(db, s.userId) : null;
-    if (s && user && !user.disabled_at) principal = { user, via: "session", scope: null, keyId: null, sessionHash: s.idHash };
+    if (s && user && !user.disabled_at) principal = { user, via: "session", scope: null, keyId: null, kbLimited: false, sessionHash: s.idHash };
   }
   c.set("principal", principal);
   await next();
@@ -72,3 +76,10 @@ export function requireAdmin(c: Ctx): Principal {
 export function requireWriteScope(p: Principal) {
   if (p.via === "key" && p.scope !== "write") throw forbidden("This API key is read-only");
 }
+
+/** The access lens for store queries: the user, narrowed by a knowledge-base-limited key. */
+export function viewerOf(p: Principal): Viewer {
+  return { user: p.user, limitKeyId: p.via === "key" && p.kbLimited ? p.keyId : null };
+}
+
+export const viewer = (c: Ctx): Viewer => viewerOf(requireUser(c));

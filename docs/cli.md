@@ -15,6 +15,7 @@ bun run --filter '@chipmunk/cli' build     # → packages/cli/dist/chipmunk（�
 chipmunk login --server 192.168.1.20:4517            # 打开浏览器授权，默认只读 key
 chipmunk login --server 192.168.1.20:4517 --scope write
 chipmunk login --server 192.168.1.20:4517 --device   # 没有浏览器的机器：显示一个代码，去任意设备上确认
+chipmunk login --kb pv,ops --expires 90              # 这把 key 只能访问 pv、ops 两个知识库，90 天后过期
 ```
 
 - 地址可以省略 `http://`。登录前会先请求 `/api/health`，确认那里确实是 Chipmunk。

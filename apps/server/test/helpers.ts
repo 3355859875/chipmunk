@@ -58,3 +58,14 @@ export async function withAdmin() {
   if (r.status !== 201) throw new Error(`setup failed: ${JSON.stringify(r.body)}`);
   return { ...s, admin };
 }
+
+/** A client with no credentials at all, like the CLI before it has a key. */
+export function anonClient(app: App) {
+  return async (method: string, path: string, body?: unknown) => {
+    const headers: Record<string, string> = { host: "chipmunk.test" };
+    if (body !== undefined) headers["content-type"] = "application/json";
+    const res = await app.request(ORIGIN + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    const text = await res.text();
+    return { status: res.status, body: text ? JSON.parse(text) : null };
+  };
+}

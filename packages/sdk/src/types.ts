@@ -2,7 +2,8 @@
 
 export type Role = "admin" | "member";
 export type KeyScope = "read" | "write";
-export type KbRole = "reader" | "editor";
+/** reader: read; editor: also add and change documents; manager: also members and settings. */
+export type KbRole = "reader" | "editor" | "manager";
 
 export interface User {
   id: string;
@@ -19,8 +20,12 @@ export interface ApiKeyInfo {
   /** First characters of the key, safe to show (e.g. "sk-chipmunk-Ab3x"). */
   preview: string;
   scope: KeyScope;
+  /** The knowledge bases this key is limited to; null = everything its user can read. */
+  kbs: { id: string; slug: string; name: string }[] | null;
   createdAt: string;
   lastUsedAt: string | null;
+  /** null = never expires */
+  expiresAt: string | null;
   revokedAt: string | null;
 }
 
@@ -31,14 +36,38 @@ export interface KnowledgeBase {
   description: string;
   createdAt: string;
   docCount: number;
-  /** What the current user may do here; admins are always "editor". */
+  /** What the current user may do here; admins are always "manager". */
   access: KbRole;
 }
 
 export interface KbMember {
   userId: string;
   username: string;
+  displayName: string;
   role: KbRole;
+}
+
+/** A group (department) given a role on a knowledge base. */
+export interface KbGroupGrant {
+  groupId: string;
+  name: string;
+  role: KbRole;
+  memberCount: number;
+}
+
+export interface Group {
+  id: string;
+  name: string;
+  description: string;
+  createdAt: string;
+  memberCount: number;
+}
+
+/** What anyone signed in may see of other users, for member pickers. */
+export interface DirectoryUser {
+  id: string;
+  username: string;
+  displayName: string;
 }
 
 export interface DocumentSummary {

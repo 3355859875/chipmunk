@@ -6,6 +6,10 @@ import { ChipmunkClient, ChipmunkError } from "@chipmunk/sdk";
 export interface LoginOptions {
   server: string;
   scope: KeyScope;
+  /** Limit the key to these knowledge bases (ids or slugs); all readable ones when absent. */
+  kbs?: string[];
+  /** Key lifetime in days; never expires when absent. */
+  ttlDays?: number;
   name?: string;
   /** Opens a URL in a browser; returns false when it could not. */
   open: (url: string) => Promise<boolean>;
@@ -59,6 +63,8 @@ export async function loginWithBrowser(o: LoginOptions): Promise<IssuedKey> {
 
   try {
     const q = new URLSearchParams({ port: String(listener.port), state, challenge, name, scope: o.scope });
+    if (o.kbs?.length) q.set("kbs", o.kbs.join(","));
+    if (o.ttlDays) q.set("ttl", String(o.ttlDays));
     const url = `${o.server}/cli/authorize?${q}`;
     const opened = await o.open(url);
     o.log(opened ? "Opened your browser to approve this login. If it did not open, visit:" : "Open this page to approve this login:");
@@ -80,7 +86,7 @@ export async function loginWithBrowser(o: LoginOptions): Promise<IssuedKey> {
 export async function loginWithDevice(o: LoginOptions & { sleep?: (ms: number) => Promise<void> }): Promise<IssuedKey> {
   const client = new ChipmunkClient({ server: o.server, fetch: o.fetch });
   const name = o.name ?? defaultKeyName();
-  const d = await client.request<DeviceStart>("POST", "/api/cli/device", { name, scope: o.scope });
+  const d = await client.request<DeviceStart>("POST", "/api/cli/device", { name, scope: o.scope, kbs: o.kbs ?? null, ttlDays: o.ttlDays ?? null });
   o.log(`On any device, open:  ${d.verificationUri}`);
   o.log(`and enter the code:   ${d.userCode}`);
   o.log(`(or open ${d.verificationUriComplete})`);

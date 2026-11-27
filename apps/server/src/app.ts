@@ -12,6 +12,7 @@ import { randomString, USER_CODE_ALPHABET } from "./lib/util";
 import { auth } from "./routes/auth";
 import { cli } from "./routes/cli";
 import { docs } from "./routes/docs";
+import { groups } from "./routes/groups";
 import { kbs } from "./routes/kbs";
 import { keys } from "./routes/keys";
 import { system } from "./routes/system";
@@ -59,7 +60,7 @@ export function createApp(opts: CreateAppOptions) {
 
   const api = new Hono<AppEnv>();
   api.use("*", identify, sameOrigin);
-  for (const r of [system, auth, keys, cli, users, kbs, docs]) api.route("/", r);
+  for (const r of [system, auth, keys, cli, users, groups, kbs, docs]) api.route("/", r);
   api.all("*", (c) => c.json({ error: "not_found", message: "No such endpoint" }, 404));
   app.route("/api", api);
 

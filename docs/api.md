@@ -14,26 +14,35 @@
 | GET | `/me` | 会话 / Key | `{ user, via, scope }` |
 | POST | `/me/password` | 会话 | `{ current, next }` |
 | GET | `/keys` | 会话 | 自己的 key 列表（不含密钥本身） |
-| POST | `/keys` | 会话 | `{ name, scope }` → `{ key, info, user }`，key 只出现这一次 |
+| POST | `/keys` | 会话 | `{ name, scope, kbs?, ttlDays? }` → `{ key, info, user }`，key 只出现这一次。`kbs` 是知识库 id 或 slug 的列表，限定这把 key 只能访问它们；`ttlDays` 是有效天数（1–3650） |
 | DELETE | `/keys/:id` | 会话 | 吊销 |
 | POST | `/keys/self/revoke` | Key | 吊销当前这把 key（`chipmunk logout`） |
-| POST | `/cli/authorize` | 会话 | `{ port, state, challenge, name, scope }` → `{ redirect }` |
+| POST | `/cli/authorize` | 会话 | `{ port, state, challenge, name, scope, kbs?, ttlDays? }` → `{ redirect }` |
 | POST | `/cli/token` | 无 | `{ code, verifier }` → `{ key, info, user }` |
-| POST | `/cli/device` | 无 | `{ name, scope }` → 设备码 |
+| POST | `/cli/device` | 无 | `{ name, scope, kbs?, ttlDays? }` → 设备码 |
 | POST | `/cli/device/token` | 无 | `{ deviceCode }` → key 或 `{ error: authorization_pending … }` |
 | GET | `/cli/device/:userCode` | 会话 | 待确认的设备登录 |
 | POST | `/cli/device/:userCode` | 会话 | `{ approve: true / false }` |
 | GET | `/users` | 管理员 | |
 | POST | `/users` | 管理员 | `{ username, password, displayName?, role? }` |
 | PATCH | `/users/:id` | 管理员 | `{ displayName?, role?, disabled?, password? }` |
+| GET | `/directory` | 会话 | 在用的账号和用户组的名字，给添加成员时选人用 |
+| GET / POST | `/groups` | 管理员 | 用户组（部门）列表；POST `{ name, description? }` |
+| PATCH / DELETE | `/groups/:id` | 管理员 | 改名、改说明；删除时它在各知识库上的授权一并删除 |
+| GET | `/groups/:id/members` | 管理员 | |
+| PUT / DELETE | `/groups/:id/members/:userId` | 管理员 | 加入 / 移出 |
 | GET | `/kbs` | 会话 / Key | 我能读的知识库（含 `access`、`docCount`） |
 | POST | `/kbs` | 管理员 | `{ slug, name, description? }` |
-| GET / PATCH / DELETE | `/kbs/:ref` | 读 / 管理员 / 管理员 | `:ref` 可以是 id 或 slug |
-| GET / PUT | `/kbs/:ref/members` | 管理员 | PUT `{ userId, role: "reader" \| "editor" \| null }` |
+| GET / PATCH / DELETE | `/kbs/:ref` | 读 / 管理者 / 管理员 | `:ref` 可以是 id 或 slug |
+| GET | `/kbs/:ref/members` | 管理者 | `{ members, groups }`：个人和用户组的角色 |
+| PUT | `/kbs/:ref/members` | 管理者 | `{ userId, role: "reader" \| "editor" \| "manager" \| null }` |
+| PUT | `/kbs/:ref/groups` | 管理者 | `{ groupId, role: … \| null }` |
 | GET | `/kbs/:ref/docs` | 读 | 文档列表 |
 | POST | `/kbs/:ref/docs` | 编辑 + write | JSON `{ content, title?, filename? }`，或 multipart `file`（.md/.markdown/.txt，≤2 MB） |
 | GET / PUT / DELETE | `/docs/:id` | 读 / 编辑 / 编辑 | |
 | GET | `/search?q&kb&limit` | 读 | `{ hits: [{ docId, kbSlug, title, snippet, score }] }`，命中部分用 «» 包住 |
 | GET | `/graph?kb` | 读 | `{ nodes, links }`，见 architecture.md「知识图谱」 |
 
-「读」= 管理员，或该知识库的 reader / editor；「编辑」= 管理员或 editor。看不到的知识库和文档一律 404。
+知识库角色有三档：reader（读者）只读；editor（编辑）还能增删改文档；manager（管理者）还能管成员和设置。一个人的角色取个人角色和所在用户组角色中**最高**的那个；管理员在所有知识库上都是 manager。「读」= 任一角色；「编辑」= editor 或 manager；「管理者」= manager，且只能在网页会话里操作，API Key 不行。看不到的知识库和文档一律 404。
+
+限定了知识库的 key，在上述权限之外再收窄到它的知识库列表；过期的 key 返回 401 `key_expired`。

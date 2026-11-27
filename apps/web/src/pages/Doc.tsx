@@ -76,7 +76,7 @@ export function Doc({ id }: { id: string }) {
               <span>{t("updated {when}", { when: when(d.updatedAt) })}</span>
               {d.createdBy && <><span>·</span><span>@{d.createdBy}</span></>}
               <span className="spacer" />
-              {kb.data?.access === "editor" && (
+              {(kb.data && kb.data.access !== "reader") && (
                 <>
                   <button className="btn ghost" onClick={() => setEditing(true)}><Icon name="edit" />{t("Edit")}</button>
                   <button className="btn ghost danger" onClick={remove}><Icon name="trash" />{t("Delete")}</button>

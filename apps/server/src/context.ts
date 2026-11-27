@@ -11,6 +11,8 @@ export interface Principal {
   /** Set when authenticated by an API key. */
   scope: KeyScope | null;
   keyId: string | null;
+  /** The key may only reach the knowledge bases listed for it (api_key_kbs). */
+  kbLimited: boolean;
   sessionHash: string | null;
 }
 

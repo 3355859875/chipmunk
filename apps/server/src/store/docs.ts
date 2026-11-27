@@ -1,8 +1,7 @@
 import type { DocumentFull, DocumentSummary, Graph, GraphNode, SearchHit } from "@chipmunk/sdk";
 import type { DB } from "../db";
 import { newId, nowIso } from "../lib/util";
-import { readableKbFilter } from "./kbs";
-import type { UserRow } from "./users";
+import { readableKbFilter, type Viewer } from "./kbs";
 
 interface DocRow {
   id: string;
@@ -78,14 +77,14 @@ function makeSnippet(text: string, needle: string, radius = 40): string {
 }
 
 /**
- * Full-text search over the documents `user` may read. Queries of 3+
+ * Full-text search over the documents `viewer` may read. Queries of 3+
  * characters use the trigram index; shorter ones (common in Chinese) fall
  * back to a substring scan.
  */
-export function search(db: DB, user: UserRow, q: string, opts: { kbId?: string; limit: number }): SearchHit[] {
+export function search(db: DB, viewer: Viewer, q: string, opts: { kbId?: string; limit: number }): SearchHit[] {
   const query = q.trim().replace(/\s+/g, " ");
   if (!query) return [];
-  const acl = readableKbFilter(user);
+  const acl = readableKbFilter(viewer);
   const kbSql = opts.kbId ? "AND d.kb_id = ?" : "";
   const kbParams = opts.kbId ? [opts.kbId] : [];
 
@@ -131,8 +130,8 @@ export function wikilinks(content: string): string[] {
  * [[wikilink]], and a faint "ghost" node for each link to a missing note.
  * Links resolve to a title in the same knowledge base first, then any other.
  */
-export function buildGraph(db: DB, user: UserRow, kbId?: string): Graph {
-  const acl = readableKbFilter(user);
+export function buildGraph(db: DB, viewer: Viewer, kbId?: string): Graph {
+  const acl = readableKbFilter(viewer);
   const docs = db.query(`SELECT d.id, d.kb_id, d.title, d.content FROM documents d
                          WHERE ${acl.sql} ${kbId ? "AND d.kb_id = ?" : ""}`)
     .all(...acl.params, ...(kbId ? [kbId] : [])) as { id: string; kb_id: string; title: string; content: string }[];
