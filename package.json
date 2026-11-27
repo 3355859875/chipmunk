@@ -4,7 +4,7 @@
   "type": "module",
   "workspaces": ["apps/*", "packages/*"],
   "scripts": {
-    "dev": "bun run --filter '@chipmunk/server' dev & bun run --filter '@chipmunk/web' dev",
+    "dev": "bun run --filter '@chipmunk/server' --filter '@chipmunk/web' dev",
     "build": "bun run --filter '@chipmunk/web' build && bun run --filter '@chipmunk/cli' build",
     "start": "bun run --filter '@chipmunk/server' start",
     "test": "bun test",
