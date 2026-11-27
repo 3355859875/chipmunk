@@ -28,8 +28,11 @@ export const ERROR_TEXT: Record<string, { en: string; zh: string }> = {
   access_denied: { en: "The login was denied.", zh: "登录被拒绝。" },
   expired_token: { en: "The code expired. Start again.", zh: "代码已过期，请重新开始。" },
   slug_taken: { en: "That slug is taken.", zh: "这个 slug 已被占用。" },
-  unsupported_type: { en: "Only .md, .markdown and .txt files for now.", zh: "目前只支持 .md、.markdown 和 .txt 文件。" },
-  too_large: { en: "Documents are limited to 2 MB.", zh: "文档不能超过 2 MB。" },
+  unsupported_type: { en: "This kind of file is not taken. Word (.docx), PowerPoint (.pptx), PDF, HTML, Markdown, text and PNG / JPEG / GIF / WebP images are; save old .doc / .ppt files in the new format first.", zh: "不支持这种文件。支持 Word（.docx）、PowerPoint（.pptx）、PDF、网页（.html）、Markdown、文本，以及 PNG / JPEG / GIF / WebP 图片；旧版 .doc / .ppt 请先另存为新格式。" },
+  too_large: { en: "Too large: Markdown and text up to 2 MB, other files up to the server's upload limit (50 MB by default).", zh: "文件太大：Markdown 和文本不超过 2 MB，其他文件不超过服务器的上传上限（默认 50 MB）。" },
+  extract_failed: { en: "The file could not be read: it may be damaged, encrypted, or not what its name says. ", zh: "读不出这个文件：可能已损坏、加密，或者内容和扩展名不符。" },
+  url_not_allowed: { en: "This address cannot be imported: only public http(s) addresses; an admin can allow intranet pages.", zh: "这个网址不能导入：只收公网的 http(s) 地址；导入内网页面需要管理员开启。" },
+  fetch_failed: { en: "Could not fetch the page: ", zh: "抓取网页失败：" },
 };
 
 /** A message for people, in the chosen language, for any thrown value. */
@@ -38,7 +41,8 @@ export function errorText(error: unknown): string {
     const known = ERROR_TEXT[error.code];
     if (known) {
       const text = getPrefs().lang === "zh" ? known.zh : known.en;
-      return error.code === "invalid_field" ? text + error.message : text;
+      // These codes' server messages name the exact problem; keep them.
+      return error.code === "invalid_field" || error.code === "fetch_failed" ? text + error.message : text;
     }
     return error.message;
   }

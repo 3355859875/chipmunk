@@ -1,5 +1,6 @@
 import type { DocumentFull, Graph, KnowledgeBase, SearchHit } from "@chipmunk/sdk";
 import { DeleteOutlined, EditOutlined } from "@ant-design/icons";
+import { DownloadOutlined } from "@ant-design/icons";
 import { Breadcrumb, Button, Card, Flex, Popconfirm, Space, Tag, Typography } from "antd";
 import DOMPurify from "dompurify";
 import { marked } from "marked";
@@ -9,18 +10,21 @@ import { ChipmunkEmpty, ErrorAlert, Loading, useUi, when } from "../components/c
 import { useLoad } from "../hooks";
 import { t } from "../i18n";
 import { Link, Redirect, navigate } from "../router";
-import { NoteEditor } from "./KbDetail";
+import { NoteEditor, sourceLabel } from "./KbDetail";
+
+const size = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-/** Markdown → safe HTML, with [[wikilinks]] turned into note links. */
-function render(md: string, titles: Map<string, string>): string {
+/** Markdown → safe HTML, with [[wikilinks]] turned into note links and links to image documents marked. */
+function render(md: string, titles: Map<string, string>, imageIds: Set<string>): string {
   const linked = md.replace(/\[\[([^\]|#\n]+)(#[^\]|\n]*)?(?:\|([^\]\n]*))?\]\]/g, (_, target: string, _h, label?: string) => {
     const id = titles.get(target.trim().toLowerCase());
     const href = id ? `/doc/${id}` : `/note/${encodeURIComponent(target.trim())}`;
     return `<a class="wikilink${id ? "" : " ghost"}" href="${esc(href)}">${esc((label ?? target).trim())}</a>`;
   });
-  return DOMPurify.sanitize(marked.parse(linked, { async: false, gfm: true }) as string);
+  const html = DOMPurify.sanitize(marked.parse(linked, { async: false, gfm: true }) as string);
+  return html.replace(/<a href="\/doc\/(doc_[A-Za-z0-9]+)"/g, (m, id: string) => (imageIds.has(id) ? `${m} class="imagelink"` : m));
 }
 
 export function Doc({ id }: { id: string }) {
@@ -31,9 +35,13 @@ export function Doc({ id }: { id: string }) {
   const [editing, setEditing] = useState(false);
   const ui = useUi();
 
-  const { html, backlinks } = useMemo(() => {
+  const { html, backlinks, images } = useMemo(() => {
     const titles = new Map<string, string>();
-    for (const n of graph.data?.nodes ?? []) if (!n.ghost) titles.set(n.title.toLowerCase(), n.id);
+    const imageIds = new Set<string>();
+    for (const n of graph.data?.nodes ?? []) {
+      if (n.kind === "image") imageIds.add(n.id);
+      else if (!n.ghost) titles.set(n.title.toLowerCase(), n.id);
+    }
     const byId = new Map(graph.data?.nodes.map((n) => [n.id, n]));
     const back = (graph.data?.links ?? []).flatMap((l) => {
       const other = l.target === id ? l.source : l.source === id ? l.target : null;
@@ -42,7 +50,11 @@ export function Doc({ id }: { id: string }) {
     });
     // The card already shows the title; drop a leading "# Title" that repeats it.
     const body = doc.data ? doc.data.content.replace(/^\s*#\s+(.+?)\s*#*\s*(\n|$)/, (m, h: string) => (h.trim() === doc.data!.title ? "" : m)) : "";
-    return { html: doc.data ? render(body, titles) : "", backlinks: back };
+    return {
+      html: doc.data ? render(body, titles, imageIds) : "",
+      backlinks: back.filter((n) => n.kind !== "image"),
+      images: doc.data?.kind === "note" ? back.filter((n) => n.kind === "image") : [],
+    };
   }, [doc.data, graph.data, id]);
 
   // Internal links go through the router instead of reloading the page.
@@ -94,10 +106,27 @@ export function Doc({ id }: { id: string }) {
                 <Flex vertical gap={6} style={{ fontSize: 13 }}>
                   <div><Typography.Text type="secondary">{t("Updated")}</Typography.Text> · {when(d.updatedAt)}</div>
                   {d.createdBy && <div><Typography.Text type="secondary">{t("Author")}</Typography.Text> · @{d.createdBy}</div>}
+                  <div><Typography.Text type="secondary">{t("Source")}</Typography.Text> · {sourceLabel(d.sourceType)}</div>
+                  {d.sourceUrl && <div style={{ wordBreak: "break-all" }}><Typography.Text type="secondary">{t("Address")}</Typography.Text> · <a href={d.sourceUrl} target="_blank" rel="noreferrer noopener">{d.sourceUrl}</a></div>}
                   {d.filename && <div><Typography.Text type="secondary">{t("File")}</Typography.Text> · {d.filename}</div>}
+                  {d.parentId && <div><Typography.Text type="secondary">{t("From")}</Typography.Text> · <Link to={`/doc/${d.parentId}`}>{t("the document it was taken from")}</Link></div>}
+                  {d.file && (
+                    <div><a href={`/api/docs/${d.id}/file`} download={d.filename ?? undefined}><DownloadOutlined /> {d.kind === "image" ? t("Download image") : t("Download original")}</a>
+                      <Typography.Text type="secondary"> · {size(d.file.size)}</Typography.Text></div>
+                  )}
                   <div><Typography.Text type="secondary">ID</Typography.Text> · <Typography.Text code copyable style={{ fontSize: 12 }}>{d.id}</Typography.Text></div>
                 </Flex>
               </Card>
+              {images.length > 0 && (
+                <Card size="small" title={`${t("Images")} · ${images.length}`}>
+                  <Flex gap={6} wrap>
+                    {images.map((n) => (
+                      <img key={n.id} src={`/api/docs/${n.id}/file`} alt={n.title} title={n.title} onClick={() => navigate(`/doc/${n.id}`)}
+                        style={{ width: 72, height: 54, objectFit: "cover", borderRadius: 4, cursor: "pointer", border: "1px solid var(--ant-color-border-secondary, #eee)" }} />
+                    ))}
+                  </Flex>
+                </Card>
+              )}
               <Card size="small" title={t("Linked notes")}>
                 {backlinks.length
                   ? <Flex gap={6} wrap>{backlinks.map((n) => <Tag key={n.id} style={{ cursor: "pointer" }} onClick={() => navigate(`/doc/${n.id}`)}>{n.title}</Tag>)}</Flex>

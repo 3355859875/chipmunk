@@ -17,7 +17,7 @@ each with its own revocable key.
 </div>
 
 > **Status: M1, the enterprise foundation, is done.** Accounts, groups and three roles, scoped API keys, the audit log, Docker deployment, the admin console and the OpenAPI document work today.
-> File ingestion (PDF, images, video), MCP, semantic search, and email / Feishu / DingTalk notifications are on the [roadmap](docs/roadmap.md).
+> **M2, ingestion, is under way:** Word, PowerPoint, PDF, web pages and images can be imported. OCR, an ingestion queue, linking imports to existing knowledge, MCP, semantic search, and email / Feishu / DingTalk notifications are on the [roadmap](docs/roadmap.md).
 
 ## What it does
 
@@ -33,7 +33,8 @@ each with its own revocable key.
 - **Admin console.** Built on Ant Design, menu by role, Chinese by default with English, light and dark.
 
 **The knowledge**
-- **Linked notes.** Markdown with `[[wikilinks]]`, linked notes and an Obsidian-like graph.
+- **Import what you already have.** Word (.docx), PowerPoint (.pptx), PDF, web pages (by URL or .html), Markdown, text and images. Text becomes Markdown (headings, lists, tables, a section per slide, page marks for PDFs); every picture in a file becomes an image node of its own, linked from where it stood. Originals are kept once each, by content, and can be downloaded.
+- **Linked notes.** Markdown with `[[wikilinks]]`, linked notes and an Obsidian-like graph (image nodes hidden until you ask for them).
 - **Search in Chinese and English.** SQLite FTS5 trigram index, no word segmenter needed.
 
 **Running it**

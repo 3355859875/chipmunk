@@ -30,6 +30,11 @@ mark {
 .md a { color: var(--ant-color-primary); }
 .md a.wikilink { background: var(--ant-color-primary-bg); padding: 1px 5px; border-radius: 4px; text-decoration: none; }
 .md a.wikilink.ghost { color: var(--ant-color-text-tertiary); background: var(--ant-color-fill-tertiary); }
+/* A link standing where an imported file had a picture. */
+.md a.imagelink { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; border-radius: 4px; text-decoration: none;
+  border: 1px dashed var(--ant-color-primary-border); background: var(--ant-color-primary-bg); font-size: 0.92em; }
+.md a.imagelink::before { content: ""; width: 12px; height: 10px; border: 1.5px solid currentColor; border-radius: 2px; opacity: .8; }
+.md img { height: auto; border-radius: 6px; }
 .md code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; background: var(--ant-color-fill-tertiary); padding: 1px 5px; border-radius: 4px; }
 .md pre { background: var(--ant-color-fill-tertiary); padding: 12px 14px; border-radius: 8px; overflow-x: auto; }
 .md pre code { background: none; padding: 0; }

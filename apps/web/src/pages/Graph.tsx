@@ -1,7 +1,7 @@
 import type { Graph, GraphNode, KnowledgeBase } from "@chipmunk/sdk";
 import ForceGraph from "force-graph";
-import { Card, Select, Spin, Typography, theme } from "antd";
-import { useEffect, useRef, useState } from "react";
+import { Card, Select, Spin, Switch, Typography, theme } from "antd";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { get } from "../api";
 import { ChipmunkEmpty, ErrorAlert, PageHeader } from "../components/common";
 import { useLoad } from "../hooks";
@@ -19,16 +19,32 @@ export function GraphPage() {
   const [kb, setKb] = useState("");
   const kbs = useLoad(() => get<{ kbs: KnowledgeBase[] }>("/kbs").then((r) => r.kbs), []);
   const graph = useLoad(() => get<Graph>(`/graph${kb ? `?kb=${kb}` : ""}`), [kb]);
+  // Images taken out of imported files would crowd the notes; they are shown on request.
+  const [showImages, setShowImages] = useState(() => localStorage.getItem("chipmunk.graph.images") === "1");
+  const toggleImages = (v: boolean) => {
+    setShowImages(v);
+    localStorage.setItem("chipmunk.graph.images", v ? "1" : "0");
+  };
+  const imageCount = graph.data?.nodes.filter((n) => n.kind === "image").length ?? 0;
+  const data = useMemo<Graph | null>(() => {
+    const g = graph.data;
+    if (!g || showImages) return g;
+    const keep = new Set(g.nodes.filter((n) => n.kind !== "image").map((n) => n.id));
+    const links = g.links.filter((l) => keep.has(l.source) && keep.has(l.target));
+    const degree = new Map<string, number>();
+    for (const l of links) for (const id of [l.source, l.target]) degree.set(id, (degree.get(id) ?? 0) + 1);
+    return { nodes: g.nodes.filter((n) => keep.has(n.id)).map((n) => ({ ...n, degree: degree.get(n.id) ?? 0 })), links };
+  }, [graph.data, showImages]);
   const dark = useDark();
   const { token } = theme.useToken();
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const el = box.current, data = graph.data;
+    const el = box.current;
     if (!el || !data || !data.nodes.length) return;
 
     const colors = {
-      node: token.colorTextSecondary, ghost: token.colorTextQuaternary, line: token.colorBorder,
+      node: token.colorTextSecondary, ghost: token.colorTextQuaternary, line: token.colorBorder, image: token.colorInfo,
       accent: token.colorPrimary, text: token.colorText, muted: token.colorTextTertiary,
     };
     const nodes: N[] = data.nodes.map((n) => ({ ...n }));
@@ -55,8 +71,10 @@ export function GraphPage() {
         const r = radius(n);
         ctx.globalAlpha = lit(n.id) ? 1 : 0.22;
         ctx.beginPath();
-        ctx.arc(n.x!, n.y!, r, 0, 2 * Math.PI);
-        ctx.fillStyle = n.id === hover ? colors.accent : n.ghost ? colors.ghost : colors.node;
+        // Images are small squares, notes are dots.
+        if (n.kind === "image") ctx.rect(n.x! - r * 0.8, n.y! - r * 0.8, r * 1.6, r * 1.6);
+        else ctx.arc(n.x!, n.y!, r, 0, 2 * Math.PI);
+        ctx.fillStyle = n.id === hover ? colors.accent : n.ghost ? colors.ghost : n.kind === "image" ? colors.image : colors.node;
         ctx.fill();
         // Labels fade in with zoom; always on for the hovered node and its neighbours.
         const show = hover ? lit(n.id) : true;
@@ -100,16 +118,22 @@ export function GraphPage() {
       g._destructor();
       el.innerHTML = "";
     };
-  }, [graph.data, dark, token]);
+  }, [data, dark, token]);
 
-  const docs = graph.data?.nodes.filter((n) => !n.ghost).length ?? 0;
-  const empty = graph.data && graph.data.nodes.length === 0;
+  const docs = data?.nodes.filter((n) => !n.ghost && n.kind !== "image").length ?? 0;
+  const empty = data && data.nodes.length === 0;
   return (
     <>
       <PageHeader title={t("Graph")}
-        sub={graph.data && !empty ? t("{docs} notes · {links} links · scroll to zoom, drag to move, click a note to open it", { docs, links: graph.data.links.length }) : t("Notes are dots; [[links]] between them are lines.")}
-        extra={<Select style={{ width: 220 }} value={kb} onChange={setKb}
-          options={[{ value: "", label: t("All knowledge bases") }, ...(kbs.data ?? []).map((k) => ({ value: k.id, label: k.name }))]} />} />
+        sub={data && !empty ? t("{docs} notes · {links} links · scroll to zoom, drag to move, click a note to open it", { docs, links: data.links.length }) : t("Notes are dots; [[links]] between them are lines.")}
+        extra={<>
+          <label style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+            <Switch size="small" checked={showImages} onChange={toggleImages} />
+            <Typography.Text>{t("Show images")}{imageCount ? ` (${imageCount})` : ""}</Typography.Text>
+          </label>
+          <Select style={{ width: 220 }} value={kb} onChange={setKb}
+            options={[{ value: "", label: t("All knowledge bases") }, ...(kbs.data ?? []).map((k) => ({ value: k.id, label: k.name }))]} />
+        </>} />
       <ErrorAlert error={graph.error} />
       <Card styles={{ body: { padding: 0, position: "relative", height: "calc(100vh - 210px)", minHeight: 420, overflow: "hidden" } }}>
         {!graph.ready && <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center" }}><Spin /></div>}
@@ -119,7 +143,7 @@ export function GraphPage() {
           </div>
         )}
         <div ref={box} style={{ position: "absolute", inset: 0 }} />
-        {graph.data?.nodes.some((n) => n.ghost) && (
+        {data?.nodes.some((n) => n.ghost) && (
           <Typography.Text type="secondary" style={{ position: "absolute", left: 16, bottom: 12, fontSize: 12 }}>
             {t("Grey dots are notes not written yet")}
           </Typography.Text>

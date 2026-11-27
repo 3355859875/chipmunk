@@ -79,6 +79,33 @@ test("upload a Markdown file", async () => {
   await expect(admin.getByRole("link", { name: "应急预案" })).toBeVisible();
 });
 
+test("import a Word file: its pictures become image documents, linked from where they stood", async () => {
+  await admin.goto("/kb/ops");
+  await admin.locator("input[type=file]").setInputFiles(join(import.meta.dirname, "fixtures/逆变器月度巡检报告.docx"));
+  await expect(admin.getByText("已导入 逆变器月度巡检报告.docx，含 2 张图片")).toBeVisible();
+  await admin.getByRole("link", { name: "逆变器月度巡检报告" }).click();
+  await expect(admin.locator(".md a.imagelink", { hasText: "图 1：七日机柜温度" })).toBeVisible();
+  await expect(admin.locator(".md a.wikilink", { hasText: "逆变器巡检规程" })).toBeVisible();
+  await expect(admin.getByRole("link", { name: /下载原文件/ })).toBeVisible();
+  await shot(admin, "import");
+  await admin.locator(".md a.imagelink", { hasText: "图 1" }).click();
+  await expect(admin.locator(".md img")).toBeVisible();
+  await expect(admin.getByRole("link", { name: "所在的文档" })).toBeVisible();
+
+  await admin.goto("/kb/ops");
+  await admin.getByText(/^图片 2$/).click();
+  await expect(admin.getByRole("link", { name: "逆变器月度巡检报告 · 图 2" })).toBeVisible();
+});
+
+test("import a web page by its address", async () => {
+  await admin.goto("/kb/ops");
+  await admin.getByRole("button", { name: "导入网页" }).click();
+  await admin.getByRole("dialog").getByLabel("网址").fill(`${process.env.CHIPMUNK_E2E_SITE}/handbook`);
+  await admin.getByRole("dialog").getByRole("button", { name: /导\s*入/ }).click();
+  await expect(admin.getByRole("heading", { level: 4, name: "值班交接规范", exact: true })).toBeVisible();
+  await expect(admin.locator(".md a.imagelink")).toBeVisible();
+});
+
 test("search from the header", async () => {
   await admin.getByPlaceholder("搜索笔记…").first().fill("巡检");
   await admin.getByPlaceholder("搜索笔记…").first().press("Enter");
@@ -87,11 +114,16 @@ test("search from the header", async () => {
   await shot(admin, "search");
 });
 
-test("graph draws the notes", async () => {
+test("graph draws the notes; images only when asked", async () => {
   await admin.goto("/graph");
   await expect(admin.locator("canvas")).toBeVisible();
   await admin.waitForTimeout(2500); // let the layout settle
   await shot(admin, "graph");
+  await admin.getByRole("switch").click();
+  await expect(admin.getByText(/显示图片 \(3\)/)).toBeVisible();
+  await admin.waitForTimeout(2500);
+  await shot(admin, "graph-images");
+  await admin.getByRole("switch").click();
 });
 
 test("accounts and a group, given a role on the knowledge base", async () => {

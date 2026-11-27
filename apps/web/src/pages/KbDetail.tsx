@@ -1,6 +1,6 @@
-import type { DirectoryUser, DocumentFull, DocumentSummary, KbGroupGrant, KbMember, KbRole, KnowledgeBase } from "@chipmunk/sdk";
-import { DeleteOutlined, EditOutlined, PlusOutlined, UploadOutlined } from "@ant-design/icons";
-import { Breadcrumb, Button, Card, Flex, Form, Input, Modal, Popconfirm, Select, Space, Table, Tabs, Typography, Upload } from "antd";
+import type { DirectoryUser, DocumentFull, DocumentSummary, ImportResult, KbGroupGrant, KbMember, KbRole, KnowledgeBase } from "@chipmunk/sdk";
+import { DeleteOutlined, EditOutlined, GlobalOutlined, PlusOutlined, UploadOutlined } from "@ant-design/icons";
+import { Breadcrumb, Button, Card, Flex, Form, Image, Input, Modal, Popconfirm, Segmented, Select, Space, Table, Tabs, Tag, Typography, Upload } from "antd";
 import { useState } from "react";
 import { api, get, post } from "../api";
 import { ChipmunkEmpty, ErrorAlert, Loading, PageHeader, RoleTag, roleOptions, useUi, when } from "../components/common";
@@ -43,10 +43,21 @@ export function KbDetail({ slug }: { slug: string }) {
   );
 }
 
+/** File types the server imports (see docs/api.md). */
+export const IMPORT_ACCEPT = ".md,.markdown,.txt,.docx,.pptx,.pdf,.html,.htm,.png,.jpg,.jpeg,.gif,.webp";
+
+const SOURCE_LABEL: Record<string, string> = {
+  markdown: "Markdown", text: "Text", docx: "Word", pptx: "PowerPoint", pdf: "PDF", html: "HTML", web: "Web page", image: "Image",
+};
+export const sourceLabel = (s: string | null) => (s ? t(SOURCE_LABEL[s] ?? s) : t("Written here"));
+
 function Docs({ kb }: { kb: KnowledgeBase }) {
   const docs = useLoad(() => get<{ docs: DocumentSummary[] }>(`/kbs/${enc(kb.slug)}/docs`).then((r) => r.docs), [kb.slug]);
   const [writing, setWriting] = useState(false);
+  const [fromUrl, setFromUrl] = useState(false);
   const [filter, setFilter] = useState("");
+  const [kind, setKind] = useState<"note" | "image">("note");
+  const [busy, setBusy] = useState(0);
   const ui = useUi();
   const canEdit = kb.access !== "reader";
 
@@ -60,51 +71,113 @@ function Docs({ kb }: { kb: KnowledgeBase }) {
     }
   };
 
-  const shown = (docs.data ?? []).filter((d) => !filter || d.title.toLowerCase().includes(filter.toLowerCase()));
+  const imported = (r: ImportResult, name: string) => {
+    if (r.duplicate) ui.ok(t("{name} is already here as “{title}”", { name, title: r.doc.title }));
+    else if (r.images.length) ui.ok(t("Imported {name} with {n} images", { name, n: r.images.length }));
+    else ui.ok(t("Imported {name}", { name }));
+    docs.reload();
+  };
+
+  const all = docs.data ?? [];
+  const images = all.filter((d) => d.kind === "image");
+  const shown = all.filter((d) => d.kind === kind && (!filter || d.title.toLowerCase().includes(filter.toLowerCase())));
+  const titleOf = new Map(all.map((d) => [d.id, d.title]));
   return (
     <>
       <Flex justify="space-between" gap={12} wrap style={{ marginBottom: 12 }}>
-        <Input.Search placeholder={t("Filter by title")} allowClear style={{ maxWidth: 280 }} onChange={(e) => setFilter(e.target.value)} />
+        <Space wrap>
+          <Segmented value={kind} onChange={(v) => setKind(v as "note" | "image")}
+            options={[{ value: "note", label: `${t("Documents")} ${all.length - images.length}` }, { value: "image", label: `${t("Images")} ${images.length}` }]} />
+          <Input.Search placeholder={t("Filter by title")} allowClear style={{ width: 240 }} onChange={(e) => setFilter(e.target.value)} />
+        </Space>
         {canEdit && (
-          <Space>
-            <Upload multiple showUploadList={false} accept=".md,.markdown,.txt"
+          <Space wrap>
+            <Upload multiple showUploadList={false} accept={IMPORT_ACCEPT}
               customRequest={async ({ file, onSuccess, onError }) => {
                 const form = new FormData();
                 form.set("file", file as File);
+                setBusy((n) => n + 1);
                 try {
-                  await api("POST", `/kbs/${enc(kb.slug)}/docs`, form);
+                  const r = await api<ImportResult>("POST", `/kbs/${enc(kb.slug)}/docs`, form);
                   onSuccess?.({});
-                  ui.ok(t("Uploaded {name}", { name: (file as File).name }));
-                  docs.reload();
+                  imported(r, (file as File).name);
                 } catch (e) {
                   ui.fail(e);
                   onError?.(e as Error);
+                } finally {
+                  setBusy((n) => n - 1);
                 }
               }}>
-              <Button icon={<UploadOutlined />}>{t("Upload .md / .txt")}</Button>
+              <Button icon={<UploadOutlined />} loading={busy > 0}>{t("Import files")}</Button>
             </Upload>
+            <Button icon={<GlobalOutlined />} onClick={() => setFromUrl(true)}>{t("Import a web page")}</Button>
             <Button type="primary" icon={<PlusOutlined />} onClick={() => setWriting(true)}>{t("New note")}</Button>
           </Space>
         )}
       </Flex>
+      {canEdit && kind === "note" && (
+        <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginTop: -4 }}>
+          {t("Word, PowerPoint, PDF, web pages, Markdown, text and images. Pictures inside a file become image documents, linked from where they stood.")}
+        </Typography.Paragraph>
+      )}
       <ErrorAlert error={docs.error} />
       <Table<DocumentSummary> rowKey="id" loading={!docs.ready} dataSource={shown} pagination={{ pageSize: 20, hideOnSinglePage: true }}
-        locale={{ emptyText: <ChipmunkEmpty title={t("No documents yet")}>{canEdit ? t("Upload Markdown files or write a note. [[Links]] between notes build the graph.") : t("Editors have not added anything here yet.")}</ChipmunkEmpty> }}
+        locale={{ emptyText: kind === "image"
+          ? <ChipmunkEmpty title={t("No images")}>{t("Pictures found in imported files, and images you upload, are listed here.")}</ChipmunkEmpty>
+          : <ChipmunkEmpty title={t("No documents yet")}>{canEdit ? t("Import files or write a note. [[Links]] between notes build the graph.") : t("Editors have not added anything here yet.")}</ChipmunkEmpty> }}
         columns={[
+          ...(kind === "image" ? [{
+            title: "", key: "thumb", width: 76,
+            render: (_: unknown, d: DocumentSummary) => <Image src={`/api/docs/${d.id}/file`} width={56} height={40} style={{ objectFit: "cover", borderRadius: 4 }} alt="" />,
+          }] : []),
           { title: t("Title"), dataIndex: "title", render: (v, d) => <Link to={`/doc/${d.id}`}><b>{v}</b></Link> },
-          { title: t("File"), dataIndex: "filename", width: 220, ellipsis: true, render: (v) => v ?? <Typography.Text type="secondary">—</Typography.Text> },
+          kind === "image"
+            ? { title: t("From"), dataIndex: "parentId", width: 240, ellipsis: true, render: (v: string | null) => (v ? <Link to={`/doc/${v}`}>{titleOf.get(v) ?? v}</Link> : <Typography.Text type="secondary">{t("Uploaded alone")}</Typography.Text>) }
+            : { title: t("Source"), dataIndex: "sourceType", width: 220, ellipsis: true, render: (v: string | null, d: DocumentSummary) => <><Tag>{sourceLabel(v)}</Tag>{d.sourceUrl ? <Typography.Text type="secondary">{new URL(d.sourceUrl).host}</Typography.Text> : d.filename && <Typography.Text type="secondary">{d.filename}</Typography.Text>}</> },
           { title: t("Author"), dataIndex: "createdBy", width: 130, render: (v) => (v ? `@${v}` : "—") },
           { title: t("Updated"), dataIndex: "updatedAt", width: 130, render: (v) => when(v) },
           ...(canEdit ? [{
             title: "", key: "actions", width: 60, render: (_: unknown, d: DocumentSummary) => (
-              <Popconfirm title={t("Delete “{title}”? This cannot be undone.", { title: d.title })} okButtonProps={{ danger: true }} onConfirm={() => remove(d)}>
+              <Popconfirm title={d.kind === "note" && all.some((x) => x.parentId === d.id)
+                ? t("Delete “{title}” and the images taken out of it? This cannot be undone.", { title: d.title })
+                : t("Delete “{title}”? This cannot be undone.", { title: d.title })} okButtonProps={{ danger: true }} onConfirm={() => remove(d)}>
                 <Button type="text" danger icon={<DeleteOutlined />} aria-label={t("Delete")} />
               </Popconfirm>
             ),
           }] : []),
         ]} />
       {writing && <NoteEditor kbSlug={kb.slug} onClose={() => setWriting(false)} onSaved={(d) => navigate(`/doc/${d.id}`)} />}
+      {fromUrl && <ImportUrl kbSlug={kb.slug} onClose={() => setFromUrl(false)} onDone={(r) => { imported(r, r.doc.sourceUrl ?? ""); navigate(`/doc/${r.doc.id}`); }} />}
     </>
+  );
+}
+
+/** Import one web page by its address; the server fetches it. */
+function ImportUrl({ kbSlug, onClose, onDone }: { kbSlug: string; onClose: () => void; onDone: (r: ImportResult) => void }) {
+  const [form] = Form.useForm();
+  const [busy, setBusy] = useState(false);
+  const ui = useUi();
+  const submit = async (v: { url: string; title?: string }) => {
+    setBusy(true);
+    try {
+      onDone(await post<ImportResult>(`/kbs/${enc(kbSlug)}/docs/from-url`, v));
+      onClose();
+    } catch (e) {
+      ui.fail(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal open title={t("Import a web page")} onCancel={onClose} onOk={() => form.submit()} okText={t("Import")} confirmLoading={busy} destroyOnHidden>
+      <Form form={form} layout="vertical" onFinish={submit} style={{ marginTop: 16 }}>
+        <Form.Item name="url" label={t("Address")} rules={[{ required: true, type: "url", message: t("Enter an http(s) address") }]}
+          extra={t("The server fetches the page, keeps its main text and pictures, and records the address. Intranet addresses need an admin to allow them.")}>
+          <Input placeholder="https://" autoFocus />
+        </Form.Item>
+        <Form.Item name="title" label={t("Title")} extra={t("Leave empty to use the page's title")} rules={[{ max: 200 }]}><Input /></Form.Item>
+      </Form>
+    </Modal>
   );
 }
 

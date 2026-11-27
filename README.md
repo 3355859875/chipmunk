@@ -16,7 +16,7 @@ Claude Code、Codex 等 Agent 通过命令行和 Skill 查询、添加，每把 
 </div>
 
 > **状态：M1 企业底座已完成。** 账号、用户组与三档权限、限定范围的 API Key、审计日志、Docker 部署、企业后台界面、OpenAPI 文档已经可用。
-> 文件入库（PDF、图片、视频）、MCP、语义检索、邮件和飞书 / 钉钉推送在[路线图](docs/roadmap.md)上。
+> **M2 入库进行中：** Word、PowerPoint、PDF、网页、图片已经能导入。OCR、入库任务队列、和已有知识的自动关联、MCP、语义检索、邮件和飞书 / 钉钉推送在[路线图](docs/roadmap.md)上。
 
 ## 能做什么
 
@@ -32,7 +32,8 @@ Claude Code、Codex 等 Agent 通过命令行和 Skill 查询、添加，每把 
 - **企业后台**：Ant Design 界面，左侧菜单按角色显示；默认中文，可切英文；浅色 / 深色。
 
 **知识本身**
-- **会互相链接的笔记**：Markdown 加 `[[双链]]`、相关笔记、仿 Obsidian 的关系图。
+- **从现有资料导入**：Word（.docx）、PowerPoint（.pptx）、PDF、网页（给网址或 .html）、Markdown、文本和图片。文字转成 Markdown（标题、列表、表格、PPT 每页一节、PDF 标页码）；文件里的每张图片单独成为一个图片节点，原来的位置换成指向它的链接。原文件按内容去重保存、可下载。
+- **会互相链接的笔记**：Markdown 加 `[[双链]]`、相关笔记、仿 Obsidian 的关系图（图片节点默认隐藏，一键显示）。
 - **中英文都能搜**：SQLite FTS5 trigram 索引，不需要中文分词器。
 
 **部署和运维**
@@ -54,6 +55,14 @@ Claude Code、Codex 等 Agent 通过命令行和 Skill 查询、添加，每把 
 <tr>
 <td align="center"><sub>Agent 接入：限定范围、会过期的 Key</sub></td>
 <td align="center"><sub>审计日志</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/import.png" alt="导入的 Word 文档"></td>
+<td width="50%"><img src="docs/images/graph-images.png" alt="显示图片节点的图谱"></td>
+</tr>
+<tr>
+<td align="center"><sub>导入的 Word：图片成为节点，原位置是链接</sub></td>
+<td align="center"><sub>图谱：打开「显示图片」后的图片节点</sub></td>
 </tr>
 <tr>
 <td width="50%"><img src="docs/images/doc.png" alt="笔记"></td>
