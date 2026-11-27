@@ -1,0 +1,82 @@
+import { existsSync, statSync } from "node:fs";
+import { join, normalize, resolve } from "node:path";
+import { Hono } from "hono";
+import { secureHeaders } from "hono/secure-headers";
+import { identify, sameOrigin } from "./auth";
+import type { Config } from "./config";
+import type { AppEnv, Deps } from "./context";
+import type { DB } from "./db";
+import { ApiError } from "./lib/errors";
+import { RateLimiter } from "./lib/ratelimit";
+import { randomString, USER_CODE_ALPHABET } from "./lib/util";
+import { auth } from "./routes/auth";
+import { cli } from "./routes/cli";
+import { docs } from "./routes/docs";
+import { kbs } from "./routes/kbs";
+import { keys } from "./routes/keys";
+import { system } from "./routes/system";
+import { users } from "./routes/users";
+import { countUsers } from "./store/users";
+
+export interface CreateAppOptions {
+  db: DB;
+  config: Config;
+  /** Fixed setup code, for tests; otherwise a random one is made when there are no users. */
+  setupToken?: string;
+}
+
+export function createApp(opts: CreateAppOptions) {
+  const deps: Deps = {
+    db: opts.db,
+    config: opts.config,
+    setup: { token: countUsers(opts.db) === 0 ? (opts.setupToken ?? randomString(8, USER_CODE_ALPHABET)) : null },
+    loginLimiter: new RateLimiter(10, 15 * 60_000),
+  };
+
+  const app = new Hono<AppEnv>();
+
+  app.use("*", secureHeaders({
+    contentSecurityPolicy: {
+      defaultSrc: ["'self'"],
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      imgSrc: ["'self'", "data:", "blob:"],
+      connectSrc: ["'self'"],
+      frameAncestors: ["'none'"],
+    },
+    referrerPolicy: "no-referrer",
+  }));
+
+  app.use("*", async (c, next) => {
+    c.set("deps", deps);
+    await next();
+  });
+
+  app.onError((err, c) => {
+    if (err instanceof ApiError) return c.json({ error: err.code, message: err.message }, err.status);
+    console.error(err);
+    return c.json({ error: "internal", message: "Something went wrong on the server" }, 500);
+  });
+
+  const api = new Hono<AppEnv>();
+  api.use("*", identify, sameOrigin);
+  for (const r of [system, auth, keys, cli, users, kbs, docs]) api.route("/", r);
+  api.all("*", (c) => c.json({ error: "not_found", message: "No such endpoint" }, 404));
+  app.route("/api", api);
+
+  const dist = opts.config.webDist;
+  if (dist && existsSync(join(dist, "index.html"))) {
+    const root = resolve(dist);
+    app.get("*", async (c) => {
+      const path = normalize(decodeURIComponent(new URL(c.req.url).pathname));
+      const file = resolve(root, "." + path);
+      if (file.startsWith(root + "/") && statSync(file, { throwIfNoEntry: false })?.isFile()) {
+        const immutable = path.startsWith("/assets/");
+        return new Response(Bun.file(file), { headers: { "cache-control": immutable ? "public, max-age=31536000, immutable" : "no-cache" } });
+      }
+      // Client-side routes all load the app shell.
+      return new Response(Bun.file(join(root, "index.html")), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" } });
+    });
+  }
+
+  return { app, deps };
+}

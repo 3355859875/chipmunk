@@ -1,0 +1,26 @@
+import type { Context } from "hono";
+import type { KeyScope } from "@chipmunk/sdk";
+import type { Config } from "./config";
+import type { DB } from "./db";
+import type { RateLimiter } from "./lib/ratelimit";
+import type { UserRow } from "./store/users";
+
+export interface Principal {
+  user: UserRow;
+  via: "session" | "key";
+  /** Set when authenticated by an API key. */
+  scope: KeyScope | null;
+  keyId: string | null;
+  sessionHash: string | null;
+}
+
+export interface Deps {
+  db: DB;
+  config: Config;
+  /** One-time code that lets the first visitor create the admin; null once someone has. */
+  setup: { token: string | null };
+  loginLimiter: RateLimiter;
+}
+
+export type AppEnv = { Variables: { deps: Deps; principal: Principal | null } };
+export type Ctx = Context<AppEnv>;
