@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { t } from "../i18n";
+import { errorText } from "../errors";
 import { ChipmunkIcon } from "./Chipmunk";
 
 export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
@@ -44,7 +45,7 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
 
 export function ErrorBox({ error }: { error: unknown }) {
   if (!error) return null;
-  return <div className="error">{error instanceof Error ? error.message : String(error)}</div>;
+  return <div className="error">{errorText(error)}</div>;
 }
 
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {

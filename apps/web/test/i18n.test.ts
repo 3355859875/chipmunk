@@ -15,3 +15,14 @@ test("every UI string has a Chinese translation", () => {
   }
   expect(missing).toEqual([]);
 });
+
+// Every documented API error code (docs/errors.md) has a message in both languages.
+test("every API error code has a message", () => {
+  const md = readFileSync(join(import.meta.dir, "../../../docs/errors.md"), "utf8");
+  const codes = [...md.matchAll(/^\| `([a-z_]+)` \|/gm)].map((m) => m[1]!);
+  // Read as text: importing errors.ts would touch localStorage.
+  const src = readFileSync(join(import.meta.dir, "../src/errors.ts"), "utf8");
+  const known = new Set([...src.matchAll(/^  ([a-z_]+): \{ en: "/gm)].map((m) => m[1]));
+  expect(codes.length).toBeGreaterThan(10);
+  expect(codes.filter((c) => !known.has(c))).toEqual([]);
+});

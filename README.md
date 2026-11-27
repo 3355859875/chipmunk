@@ -63,7 +63,7 @@ chipmunk search "回滚" --json                             # Agent 会这样查
 
 ## 文档
 
-[架构](docs/architecture.md) · [鉴权](docs/auth.md) · [API](docs/api.md) · [命令行与 Skill](docs/cli.md) · [网页设计](docs/ui.md) · [开发](docs/development.md) · [路线图](docs/roadmap.md) · [决策记录](docs/decisions/)
+[架构](docs/architecture.md) · [鉴权](docs/auth.md) · [API](docs/api.md) · [错误码](docs/errors.md) · [命令行与 Skill](docs/cli.md) · [网页设计](docs/ui.md) · [开发](docs/development.md) · [路线图](docs/roadmap.md) · [决策记录](docs/decisions/)
 
 欢迎提 Issue 和 PR，请先看 [CONTRIBUTING.md](CONTRIBUTING.md)；安全问题请按 [SECURITY.md](SECURITY.md) 私下报告。
 

@@ -1,6 +1,6 @@
 # HTTP API
 
-所有接口在 `/api` 下，请求和响应都是 JSON。出错时返回 `{ "error": "<代码>", "message": "<说明>" }`。
+所有接口在 `/api` 下，请求和响应都是 JSON。出错时返回 `{ "error": "<错误码>", "message": "<说明>" }`，错误码见 [errors.md](errors.md)。
 
 鉴权方式（见 [auth.md](auth.md)）：**会话** = 网页 cookie；**Key** = `Authorization: Bearer sk-chipmunk-…`。
 
