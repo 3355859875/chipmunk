@@ -12,7 +12,8 @@ let server: ReturnType<typeof Bun.serve>;
 let base = "";
 let cookie = "";
 const dir = mkdtempSync(join(tmpdir(), "chipmunk-cli-"));
-const env = { CHIPMUNK_CONFIG: join(dir, "config.json") };
+// DISPLAY: on Linux CI the CLI would otherwise switch to a device code.
+const env = { CHIPMUNK_CONFIG: join(dir, "config.json"), DISPLAY: ":0" };
 
 async function asAdmin(method: string, path: string, body?: unknown) {
   const res = await fetch(base + path, {

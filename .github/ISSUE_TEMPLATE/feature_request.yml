@@ -1,0 +1,19 @@
+name: Feature request / 功能建议
+description: Something Chipmunk should do / 希望 Chipmunk 支持的功能
+labels: ["enhancement", "triage"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem / 要解决的问题
+      description: What are you trying to do, and what gets in the way? / 你想做什么，现在卡在哪里？
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea / 设想
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives / 其他方案
