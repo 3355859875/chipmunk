@@ -15,7 +15,8 @@ const KEY = "chipmunk.prefs";
 const defaults = (): Prefs => ({
   theme: "system",
   lang: navigator.language.toLowerCase().startsWith("zh") ? "zh" : "en",
-  hop: true,
+  // Off by default (ADR 0007): skeletons are calmer; the hopping chipmunk is a setting.
+  hop: false,
 });
 
 let current: Prefs = { ...defaults(), ...(JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Prefs>) };

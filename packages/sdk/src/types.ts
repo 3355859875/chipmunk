@@ -162,3 +162,15 @@ export interface AuditEntry {
   detail: Record<string, unknown> | null;
   ip: string | null;
 }
+
+/** The overview page: counts within what the signed-in user can see. */
+export interface Overview {
+  kbs: number;
+  docs: number;
+  /** The user's own live keys */
+  activeKeys: number;
+  /** Agent searches in the last 7 days: everyone's for admins, else with the user's own keys */
+  agentQueries7d: number;
+  recentDocs: { id: string; title: string; updatedAt: string; kbSlug: string; kbName: string }[];
+  admin: { users: number; groups: number; recentActivity: AuditEntry[] } | null;
+}

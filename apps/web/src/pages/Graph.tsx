@@ -1,18 +1,17 @@
 import type { Graph, GraphNode, KnowledgeBase } from "@chipmunk/sdk";
 import ForceGraph from "force-graph";
+import { Card, Select, Spin, Typography, theme } from "antd";
 import { useEffect, useRef, useState } from "react";
 import { get } from "../api";
-import { Empty, ErrorBox } from "../components/ui";
+import { ChipmunkEmpty, ErrorAlert, PageHeader } from "../components/common";
 import { useLoad } from "../hooks";
 import { t } from "../i18n";
-import { usePrefs } from "../prefs";
 import { navigate } from "../router";
-import { Hop } from "../components/Hop";
+import { useDark } from "../theme";
 
 type N = GraphNode & { x?: number; y?: number };
 type L = { source: string | N; target: string | N };
 
-const css = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const idOf = (v: string | N) => (typeof v === "string" ? v : v.id);
 
 /** The note graph, drawn like Obsidian's: grey dots, thin links, labels as you zoom in, neighbours lit on hover. */
@@ -20,14 +19,18 @@ export function GraphPage() {
   const [kb, setKb] = useState("");
   const kbs = useLoad(() => get<{ kbs: KnowledgeBase[] }>("/kbs").then((r) => r.kbs), []);
   const graph = useLoad(() => get<Graph>(`/graph${kb ? `?kb=${kb}` : ""}`), [kb]);
-  const prefs = usePrefs();
+  const dark = useDark();
+  const { token } = theme.useToken();
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const el = box.current, data = graph.data;
     if (!el || !data || !data.nodes.length) return;
 
-    const colors = { node: css("--fg-2"), ghost: css("--faint"), line: css("--line"), accent: css("--accent"), text: css("--fg"), muted: css("--muted") };
+    const colors = {
+      node: token.colorTextSecondary, ghost: token.colorTextQuaternary, line: token.colorBorder,
+      accent: token.colorPrimary, text: token.colorText, muted: token.colorTextTertiary,
+    };
     const nodes: N[] = data.nodes.map((n) => ({ ...n }));
     const links: L[] = data.links.map((l) => ({ ...l }));
     const neighbours = new Map<string, Set<string>>();
@@ -60,7 +63,7 @@ export function GraphPage() {
         const alpha = hover ? 1 : Math.min(1, Math.max(0, (scale - 0.45) * 2));
         if (show && alpha > 0.02) {
           ctx.globalAlpha *= alpha;
-          ctx.font = `${12 / scale}px ${css("--font") || "sans-serif"}`;
+          ctx.font = `${12 / scale}px ${token.fontFamily}`;
           ctx.textAlign = "center";
           ctx.textBaseline = "top";
           ctx.fillStyle = n.ghost ? colors.muted : colors.text;
@@ -97,28 +100,31 @@ export function GraphPage() {
       g._destructor();
       el.innerHTML = "";
     };
-  }, [graph.data, prefs.theme]);
+  }, [graph.data, dark, token]);
 
   const docs = graph.data?.nodes.filter((n) => !n.ghost).length ?? 0;
+  const empty = graph.data && graph.data.nodes.length === 0;
   return (
-    <div className="graphwrap">
-      <div className="graphbar">
-        <select className="select" value={kb} onChange={(e) => setKb(e.target.value)}>
-          <option value="">{t("All knowledge bases")}</option>
-          {kbs.data?.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
-        </select>
-      </div>
-      <ErrorBox error={graph.error} />
-      {!graph.ready && <div className="page" style={{ paddingTop: 80 }}><Hop ready={false}>{null}</Hop></div>}
-      {graph.data && graph.data.nodes.length === 0 && (
-        <div className="page" style={{ paddingTop: 80 }}>
-          <div className="card"><Empty title={t("The graph is empty")}>{t("Notes appear here as dots; [[links]] between them become lines.")}</Empty></div>
-        </div>
-      )}
-      <div ref={box} style={{ position: "absolute", inset: 0 }} />
-      {graph.data && graph.data.nodes.length > 0 && (
-        <div className="graphstat">{t("{docs} notes · {links} links · scroll to zoom, drag to move, click a note to open it", { docs, links: graph.data.links.length })}</div>
-      )}
-    </div>
+    <>
+      <PageHeader title={t("Graph")}
+        sub={graph.data && !empty ? t("{docs} notes · {links} links · scroll to zoom, drag to move, click a note to open it", { docs, links: graph.data.links.length }) : t("Notes are dots; [[links]] between them are lines.")}
+        extra={<Select style={{ width: 220 }} value={kb} onChange={setKb}
+          options={[{ value: "", label: t("All knowledge bases") }, ...(kbs.data ?? []).map((k) => ({ value: k.id, label: k.name }))]} />} />
+      <ErrorAlert error={graph.error} />
+      <Card styles={{ body: { padding: 0, position: "relative", height: "calc(100vh - 210px)", minHeight: 420, overflow: "hidden" } }}>
+        {!graph.ready && <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center" }}><Spin /></div>}
+        {empty && (
+          <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center" }}>
+            <ChipmunkEmpty title={t("The graph is empty")}>{t("Notes appear here as dots; [[links]] between them become lines.")}</ChipmunkEmpty>
+          </div>
+        )}
+        <div ref={box} style={{ position: "absolute", inset: 0 }} />
+        {graph.data?.nodes.some((n) => n.ghost) && (
+          <Typography.Text type="secondary" style={{ position: "absolute", left: 16, bottom: 12, fontSize: 12 }}>
+            {t("Grey dots are notes not written yet")}
+          </Typography.Text>
+        )}
+      </Card>
+    </>
   );
 }

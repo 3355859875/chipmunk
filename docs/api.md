@@ -26,6 +26,7 @@
 | GET | `/users` | 管理员 | |
 | POST | `/users` | 管理员 | `{ username, password, displayName?, role? }` |
 | PATCH | `/users/:id` | 管理员 | `{ displayName?, role?, disabled?, password? }` |
+| GET | `/overview` | 会话 | 概览页：能看到的知识库数、文档数、自己的有效 Key 数、近 7 天 Agent 搜索数（管理员看全部，其他人看自己的 Key）、最近更新的文档；管理员另有账号数、用户组数、最近动态 |
 | GET | `/directory` | 会话 | 在用的账号和用户组的名字，给添加成员时选人用 |
 | GET / POST | `/groups` | 管理员 | 用户组（部门）列表；POST `{ name, description? }` |
 | PATCH / DELETE | `/groups/:id` | 管理员 | 改名、改说明；删除时它在各知识库上的授权一并删除 |

@@ -9,7 +9,9 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@ant-design/icons": "^6.3.4",
     "@chipmunk/sdk": "workspace:*",
+    "antd": "^6.7.2",
     "dompurify": "^3.5.0",
     "force-graph": "^1.52.0",
     "marked": "^18.3.0",

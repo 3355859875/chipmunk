@@ -168,3 +168,21 @@ describe("migrations", () => {
     expect(() => db.exec("INSERT INTO kb_members VALUES ('k1', 'u1', 'owner')")).toThrow();
   });
 });
+
+describe("overview", () => {
+  test("counts only what the user can see", async () => {
+    const { admin, browser, bob, app } = await world();
+    await admin.call("PUT", "/api/kbs/pv/members", { userId: bob.id, role: "reader" });
+    const key = (await browser.call("POST", "/api/keys", { name: "k" })).body.key;
+    await keyClient(app, key)("GET", "/api/search?q=巡检");
+
+    const mine = (await browser.call("GET", "/api/overview")).body;
+    expect(mine).toMatchObject({ kbs: 1, docs: 1, activeKeys: 1, agentQueries7d: 1, admin: null });
+    expect(mine.recentDocs.map((d: { title: string }) => d.title)).toEqual(["逆变器"]);
+
+    const all = (await admin.call("GET", "/api/overview")).body;
+    expect(all).toMatchObject({ kbs: 2, docs: 2, agentQueries7d: 1 });
+    expect(all.admin.users).toBe(2);
+    expect(all.admin.recentActivity.length).toBeGreaterThan(0);
+  });
+});

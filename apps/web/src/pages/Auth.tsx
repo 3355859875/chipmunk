@@ -1,22 +1,31 @@
-import { type FormEvent, useState } from "react";
+import { Button, Card, Form, Input, Typography } from "antd";
+import { useState } from "react";
 import { post } from "../api";
-import { ChipmunkIcon } from "../components/Chipmunk";
-import { ErrorBox, Field } from "../components/ui";
+import { CHIPMUNK_URL } from "../components/Chipmunk";
+import { ErrorAlert } from "../components/common";
 import { t } from "../i18n";
 import { navigate, useLocation } from "../router";
 import { useSession } from "../session";
 
+function Hero({ title, sub }: { title: string; sub: string }) {
+  return (
+    <div style={{ textAlign: "center", marginBottom: 24 }}>
+      <img src={CHIPMUNK_URL} alt="" style={{ width: 72, height: 72 }} draggable={false} />
+      <Typography.Title level={3} style={{ margin: "8px 0 4px" }}>{title}</Typography.Title>
+      <Typography.Text type="secondary">{sub}</Typography.Text>
+    </div>
+  );
+}
+
 export function Setup() {
   const { refresh } = useSession();
-  const [f, setF] = useState({ token: "", username: "", displayName: "", password: "" });
   const [err, setErr] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
+  const submit = async (v: { token: string; username: string; displayName?: string; password: string }) => {
     setBusy(true);
     setErr(null);
     try {
-      await post("/setup", f);
+      await post("/setup", v);
       await refresh();
       navigate("/");
     } catch (e) {
@@ -26,68 +35,62 @@ export function Setup() {
     }
   };
   return (
-    <div className="center">
-      <form className="card authcard" onSubmit={submit}>
-        <div className="logo"><ChipmunkIcon /></div>
-        <h1>{t("Welcome to Chipmunk")}</h1>
-        <p className="lead">{t("Create the first admin account. The setup code is printed in the server log.")}</p>
-        <ErrorBox error={err} />
-        <Field label={t("Setup code")}>
-          <input className="input mono" autoFocus value={f.token} onChange={(e) => setF({ ...f, token: e.target.value })} placeholder="BCDFGHJK" />
-        </Field>
-        <Field label={t("Username")} hint={t("Letters, digits, . _ -")}>
-          <input className="input" value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} autoComplete="username" />
-        </Field>
-        <Field label={t("Display name")}>
-          <input className="input" value={f.displayName} onChange={(e) => setF({ ...f, displayName: e.target.value })} />
-        </Field>
-        <Field label={t("Password")} hint={t("At least 8 characters")}>
-          <input className="input" type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} autoComplete="new-password" />
-        </Field>
-        <button className="btn primary big" disabled={busy}>{t("Create admin")}</button>
-      </form>
-    </div>
+    <Card>
+      <Hero title={t("Welcome to Chipmunk")} sub={t("Create the first admin account. The setup code is printed in the server log.")} />
+      <ErrorAlert error={err} />
+      <Form layout="vertical" onFinish={submit} requiredMark={false}>
+        <Form.Item name="token" label={t("Setup code")} rules={[{ required: true }]}>
+          <Input autoFocus placeholder="BCDFGHJK" style={{ fontFamily: "ui-monospace, monospace", letterSpacing: 2 }} />
+        </Form.Item>
+        <Form.Item name="username" label={t("Username")} extra={t("Letters, digits, . _ -")} rules={[{ required: true }]}>
+          <Input autoComplete="username" />
+        </Form.Item>
+        <Form.Item name="displayName" label={t("Display name")}><Input /></Form.Item>
+        <Form.Item name="password" label={t("Password")} extra={t("At least 8 characters")} rules={[{ required: true, min: 8 }]}>
+          <Input.Password autoComplete="new-password" />
+        </Form.Item>
+        <Button type="primary" htmlType="submit" block size="large" loading={busy}>{t("Create admin")}</Button>
+      </Form>
+    </Card>
   );
 }
 
 export function Login() {
   const { refresh } = useSession();
   const { query } = useLocation();
-  const [f, setF] = useState({ username: "", password: "" });
   const [err, setErr] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const next = query.get("next");
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
+  const submit = async (v: { username: string; password: string }) => {
     setBusy(true);
     setErr(null);
     try {
-      await post("/auth/login", f);
+      await post("/auth/login", v);
       await refresh();
-      // Only same-site paths; never an absolute URL from the query string.
-      navigate(next && next.startsWith("/") && !next.startsWith("//") ? next : "/", { replace: true });
+      // Only same-site paths: never an open redirect.
+      navigate(next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/", { replace: true });
     } catch (e) {
       setErr(e);
     } finally {
       setBusy(false);
     }
   };
-  const cli = next?.startsWith("/cli/");
   return (
-    <div className="center">
-      <form className="card authcard" onSubmit={submit}>
-        <div className="logo"><ChipmunkIcon /></div>
-        <h1>{t("Sign in")}</h1>
-        <p className="lead">{cli ? t("Sign in to approve the command-line login.") : t("Your team's knowledge, in one burrow.")}</p>
-        <ErrorBox error={err} />
-        <Field label={t("Username")}>
-          <input className="input" autoFocus value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} autoComplete="username" />
-        </Field>
-        <Field label={t("Password")}>
-          <input className="input" type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} autoComplete="current-password" />
-        </Field>
-        <button className="btn primary big" disabled={busy}>{t("Sign in")}</button>
-      </form>
-    </div>
+    <Card>
+      <Hero title={t("Sign in to Chipmunk")} sub={next?.startsWith("/cli/") ? t("Sign in, then approve the command-line login.") : t("Your company's knowledge, for you and your agents.")} />
+      <ErrorAlert error={err} />
+      <Form layout="vertical" onFinish={submit} requiredMark={false}>
+        <Form.Item name="username" label={t("Username")} rules={[{ required: true }]}>
+          <Input autoFocus autoComplete="username" size="large" />
+        </Form.Item>
+        <Form.Item name="password" label={t("Password")} rules={[{ required: true }]}>
+          <Input.Password autoComplete="current-password" size="large" />
+        </Form.Item>
+        <Button type="primary" htmlType="submit" block size="large" loading={busy}>{t("Sign in")}</Button>
+      </Form>
+      <Typography.Paragraph type="secondary" style={{ marginTop: 16, marginBottom: 0, textAlign: "center", fontSize: 13 }}>
+        {t("No account? Ask an administrator to create one.")}
+      </Typography.Paragraph>
+    </Card>
   );
 }

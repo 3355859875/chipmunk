@@ -1,44 +1,67 @@
-import { type FormEvent, useState } from "react";
+import { Button, Card, Col, Descriptions, Form, Input, Row, Segmented, Switch, Tag } from "antd";
+import { useState } from "react";
 import { post } from "../api";
-import { ErrorBox, Field, toast } from "../components/ui";
+import { PageHeader, useUi } from "../components/common";
 import { t } from "../i18n";
-import { setPrefs, usePrefs } from "../prefs";
+import { type Lang, type Theme, setPrefs, usePrefs } from "../prefs";
+import { useUser } from "../session";
 
+/** The signed-in person's own account and preferences. */
 export function Settings() {
-  const p = usePrefs();
-  const [pw, setPw] = useState({ current: "", next: "" });
-  const [err, setErr] = useState<unknown>(null);
-  const change = async (e: FormEvent) => {
-    e.preventDefault();
-    setErr(null);
+  const user = useUser();
+  const prefs = usePrefs();
+  const ui = useUi();
+  const [form] = Form.useForm();
+  const [busy, setBusy] = useState(false);
+
+  const change = async (v: { current: string; next: string }) => {
+    setBusy(true);
     try {
-      await post("/me/password", pw);
-      setPw({ current: "", next: "" });
-      toast(t("Password changed; other sessions were signed out."));
+      await post("/me/password", v);
+      ui.ok(t("Password changed. Other browsers have been signed out."));
+      form.resetFields();
     } catch (e) {
-      setErr(e);
+      ui.fail(e);
+    } finally {
+      setBusy(false);
     }
   };
-  const seg = <T extends string>(value: T, options: [T, string][], set: (v: T) => void) => (
-    <div className="seg">{options.map(([v, l]) => <button key={v} type="button" className={value === v ? "on" : ""} onClick={() => set(v)}>{l}</button>)}</div>
-  );
+
   return (
     <>
-      <h1>{t("Settings")}</h1>
-      <p className="lead">{t("Look is kept in this browser; switch the language at the top right.")}</p>
-      <div className="card list">
-        <div className="item"><div className="main"><div className="title">{t("Theme")}</div></div>
-          {seg(p.theme, [["system", t("System")], ["light", t("Light")], ["dark", t("Dark")]], (theme) => setPrefs({ theme }))}</div>
-        <div className="item"><div className="main"><div className="title">{t("Loading chipmunk")}</div><div className="sub">{t("A chipmunk hops on whatever takes a moment to load. Turn it off for a quieter screen.")}</div></div>
-          {seg(p.hop ? "on" : "off", [["on", t("On")], ["off", t("Off")]], (v) => setPrefs({ hop: v === "on" }))}</div>
-      </div>
-      <h2>{t("Password")}</h2>
-      <form className="card pad" onSubmit={change} style={{ maxWidth: 440 }}>
-        <ErrorBox error={err} />
-        <Field label={t("Current password")}><input className="input" type="password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} autoComplete="current-password" /></Field>
-        <Field label={t("New password")} hint={t("At least 8 characters")}><input className="input" type="password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} autoComplete="new-password" /></Field>
-        <button className="btn primary" disabled={!pw.current || pw.next.length < 8}>{t("Change password")}</button>
-      </form>
+      <PageHeader title={t("Account settings")} sub={t("Your account, password and how this site looks in this browser.")} />
+      <Row gutter={[16, 16]}>
+        <Col xs={24} lg={12}>
+          <Card title={t("Account")}>
+            <Descriptions column={1} items={[
+              { key: "u", label: t("Username"), children: `@${user.username}` },
+              { key: "n", label: t("Display name"), children: user.displayName },
+              { key: "r", label: t("Role"), children: user.role === "admin" ? <Tag color="volcano">{t("Admin")}</Tag> : <Tag>{t("Member")}</Tag> },
+              { key: "c", label: t("Created"), children: new Date(user.createdAt).toLocaleDateString() },
+            ]} />
+          </Card>
+          <Card title={t("Preferences")} style={{ marginTop: 16 }}>
+            <Descriptions column={1} items={[
+              { key: "lang", label: t("Language"), children: <Segmented value={prefs.lang} onChange={(v) => setPrefs({ lang: v as Lang })} options={[{ value: "zh", label: "中文" }, { value: "en", label: "English" }]} /> },
+              { key: "theme", label: t("Theme"), children: <Segmented value={prefs.theme} onChange={(v) => setPrefs({ theme: v as Theme })} options={[{ value: "system", label: t("System") }, { value: "light", label: t("Light") }, { value: "dark", label: t("Dark") }]} /> },
+              { key: "hop", label: t("Hopping chipmunk while loading"), children: <Switch checked={prefs.hop} onChange={(v) => setPrefs({ hop: v })} /> },
+            ]} />
+          </Card>
+        </Col>
+        <Col xs={24} lg={12}>
+          <Card title={t("Change password")}>
+            <Form form={form} layout="vertical" onFinish={change} requiredMark={false}>
+              <Form.Item name="current" label={t("Current password")} rules={[{ required: true }]}><Input.Password autoComplete="current-password" /></Form.Item>
+              <Form.Item name="next" label={t("New password")} extra={t("At least 8 characters")} rules={[{ required: true, min: 8 }]}><Input.Password autoComplete="new-password" /></Form.Item>
+              <Form.Item name="again" label={t("New password again")} dependencies={["next"]}
+                rules={[{ required: true }, ({ getFieldValue }) => ({ validator: (_, v) => (v === getFieldValue("next") ? Promise.resolve() : Promise.reject(new Error(t("The two passwords differ")))) })]}>
+                <Input.Password autoComplete="new-password" />
+              </Form.Item>
+              <Button type="primary" htmlType="submit" loading={busy}>{t("Change password")}</Button>
+            </Form>
+          </Card>
+        </Col>
+      </Row>
     </>
   );
 }

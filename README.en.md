@@ -16,32 +16,50 @@ each with its own revocable key.
 
 </div>
 
-> **Status: v0.1 demo.** Accounts, permissions, CLI login, Markdown notes, full-text search and the note graph work.
-> File ingestion (PDF, images, video), semantic search and the review queue are on the [roadmap](docs/roadmap.md).
+> **Status: building M1, the enterprise foundation.** Accounts, groups and three roles, scoped API keys, the audit log, Docker deployment and the admin console work today.
+> File ingestion (PDF, images, video), MCP, semantic search, and email / Feishu / DingTalk notifications are on the [roadmap](docs/roadmap.md).
 
 ## What it does
 
-- **Knowledge bases with permissions.** Admins create knowledge bases and decide who may read or edit each one. Search, the graph and the API only ever see what you may read.
-- **Notes that link.** Markdown with `[[wikilinks]]`, linked-note lists, and an Obsidian-style graph with ghost nodes for notes not yet written.
-- **Search that works for Chinese and English.** SQLite FTS5 with a trigram index — no word segmenter needed.
-- **Agents sign in like `gh auth login`.** `chipmunk login` opens your browser, you approve, the CLI gets its own API key (loopback redirect + PKCE; a device code on machines without a browser). Keys are read-only or read-write and can be revoked any time.
-- **A Skill for your agents.** `chipmunk skill install` puts a `SKILL.md` into Claude Code, Codex and `~/.agents/skills` (pi and others), telling them to search before guessing and to cite what they found.
-- **One process, one data folder.** Bun + SQLite; back up by copying the folder.
+**For agents**
+- **Sign in like `gh auth login`.** `chipmunk login` opens your browser, you approve, and the CLI gets its own API key (loopback redirect + PKCE, or a device code without a browser).
+- **Least-privilege keys.** Read-only or read-write, optionally limited to some knowledge bases and given an expiry, revocable any time. A key never exceeds its owner.
+- **A Skill.** `chipmunk skill install` puts a `SKILL.md` into Claude Code, Codex and `~/.agents/skills`, telling agents to search before guessing and to cite what they found.
+
+**For the company**
+- **Organisation and access.** Admins create accounts and groups (departments). A knowledge base gives readers, editors or managers their role, person by person or a whole group at once. Search, the graph and the API only ever show what you may read.
+- **Audit log.** Sign-ins, account and access changes, keys issued and revoked, document edits, and every search and read an agent makes: append-only, filterable, exportable.
+- **Admin console.** Built on Ant Design, menu by role, Chinese by default with English, light and dark.
+
+**The knowledge**
+- **Linked notes.** Markdown with `[[wikilinks]]`, linked notes and an Obsidian-like graph.
+- **Search in Chinese and English.** SQLite FTS5 trigram index, no word segmenter needed.
+
+**Running it**
+- **One container, one volume.** Docker images for amd64 and arm64, a public Compose file and an install script you can read; online backups, a health check and JSON logs.
 
 <table>
 <tr>
-<td width="50%"><img src="docs/images/graph.png" alt="Note graph"></td>
-<td width="50%"><img src="docs/images/loader.png" alt="The chipmunk hopping on the loading skeleton"></td>
+<td width="50%"><img src="docs/images/access.png" alt="Members and access"></td>
+<td width="50%"><img src="docs/images/audit.png" alt="Audit log"></td>
 </tr>
 <tr>
-<td align="center"><sub>The note graph</sub></td>
-<td align="center"><sub>Slow loads get a chipmunk hopping on the skeleton</sub></td>
+<td align="center"><sub>Members and access, by group</sub></td>
+<td align="center"><sub>Audit log</sub></td>
 </tr>
 </table>
 
 ## Quick start
 
-Needs [Bun](https://bun.sh) 1.4+.
+With Docker (see [docs/deploy.md](docs/deploy.md), in Chinese):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/3355859875/chipmunk/main/scripts/install.sh | sh
+```
+
+The script is in [`scripts/install.sh`](scripts/install.sh): it checks for Docker, writes `docker-compose.yml`, starts the container and prints the setup code.
+
+From source, with [Bun](https://bun.sh) 1.4+:
 
 ```sh
 git clone <this repository> chipmunk && cd chipmunk

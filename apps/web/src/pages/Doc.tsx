@@ -1,15 +1,15 @@
-import type { DocumentFull, Graph, SearchHit } from "@chipmunk/sdk";
+import type { DocumentFull, Graph, KnowledgeBase, SearchHit } from "@chipmunk/sdk";
+import { DeleteOutlined, EditOutlined } from "@ant-design/icons";
+import { Breadcrumb, Button, Card, Flex, Popconfirm, Space, Tag, Typography } from "antd";
 import DOMPurify from "dompurify";
 import { marked } from "marked";
 import { type MouseEvent, useMemo, useState } from "react";
 import { api, get } from "../api";
-import { Hop } from "../components/Hop";
-import { Icon } from "../components/icons";
-import { Empty, ErrorBox, toast, when } from "../components/ui";
+import { ChipmunkEmpty, ErrorAlert, Loading, useUi, when } from "../components/common";
 import { useLoad } from "../hooks";
 import { t } from "../i18n";
 import { Link, Redirect, navigate } from "../router";
-import { NoteEditor } from "./Kb";
+import { NoteEditor } from "./KbDetail";
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -27,8 +27,9 @@ export function Doc({ id }: { id: string }) {
   const doc = useLoad(() => get<{ doc: DocumentFull }>(`/docs/${id}`).then((r) => r.doc), [id]);
   const kbId = doc.data?.kbId;
   const graph = useLoad(() => (kbId ? get<Graph>(`/graph?kb=${kbId}`) : Promise.resolve({ nodes: [], links: [] })), [kbId]);
-  const kb = useLoad(() => (kbId ? get<{ kb: { access: string; name: string } }>(`/kbs/${kbId}`).then((r) => r.kb) : Promise.resolve(null)), [kbId]);
+  const kb = useLoad(() => (kbId ? get<{ kb: KnowledgeBase }>(`/kbs/${kbId}`).then((r) => r.kb) : Promise.resolve(null)), [kbId]);
   const [editing, setEditing] = useState(false);
+  const ui = useUi();
 
   const { html, backlinks } = useMemo(() => {
     const titles = new Map<string, string>();
@@ -39,7 +40,9 @@ export function Doc({ id }: { id: string }) {
       const n = other ? byId.get(other) : undefined;
       return n && !n.ghost ? [n] : [];
     });
-    return { html: doc.data ? render(doc.data.content, titles) : "", backlinks: back };
+    // The card already shows the title; drop a leading "# Title" that repeats it.
+    const body = doc.data ? doc.data.content.replace(/^\s*#\s+(.+?)\s*#*\s*(\n|$)/, (m, h: string) => (h.trim() === doc.data!.title ? "" : m)) : "";
+    return { html: doc.data ? render(body, titles) : "", backlinks: back };
   }, [doc.data, graph.data, id]);
 
   // Internal links go through the router instead of reloading the page.
@@ -52,50 +55,58 @@ export function Doc({ id }: { id: string }) {
   };
 
   const remove = async () => {
-    if (!confirm(t("Delete “{title}”? This cannot be undone.", { title: doc.data!.title }))) return;
     try {
       await api("DELETE", `/docs/${id}`);
-      toast(t("Deleted"));
+      ui.ok(t("Deleted"));
       navigate(`/kb/${doc.data!.kbSlug}`);
     } catch (e) {
-      toast((e as Error).message);
+      ui.fail(e);
     }
   };
 
   const d = doc.data;
+  const canEdit = !!kb.data && kb.data.access !== "reader";
   return (
     <>
-      {d && <Link to={`/kb/${d.kbSlug}`} className="btn ghost" style={{ marginLeft: -10 }}><Icon name="back" />{kb.data?.name ?? d.kbSlug}</Link>}
-      <ErrorBox error={doc.error} />
-      <Hop ready={doc.ready && graph.ready}>
+      <Breadcrumb style={{ marginBottom: 12 }} items={[
+        { title: <Link to="/kbs">{t("Knowledge bases")}</Link> },
+        { title: d ? <Link to={`/kb/${d.kbSlug}`}>{kb.data?.name ?? d.kbSlug}</Link> : "…" },
+        { title: d?.title ?? "…" },
+      ]} />
+      <ErrorAlert error={doc.error} />
+      <Loading ready={doc.ready && graph.ready} rows={10}>
         {d && (
-          <article className="card doc">
-            <div className="doc-meta">
-              <span className="mono">{d.id}</span><span>·</span>
-              {d.filename && <><span>{d.filename}</span><span>·</span></>}
-              <span>{t("updated {when}", { when: when(d.updatedAt) })}</span>
-              {d.createdBy && <><span>·</span><span>@{d.createdBy}</span></>}
-              <span className="spacer" />
-              {(kb.data && kb.data.access !== "reader") && (
-                <>
-                  <button className="btn ghost" onClick={() => setEditing(true)}><Icon name="edit" />{t("Edit")}</button>
-                  <button className="btn ghost danger" onClick={remove}><Icon name="trash" />{t("Delete")}</button>
-                </>
-              )}
-            </div>
-            {!/^#\s/m.test(d.content.split("\n").find((l) => l.trim()) ?? "") && <h1 style={{ margin: "0 0 14px" }}>{d.title}</h1>}
-            <div className="md" onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />
-            {backlinks.length > 0 && (
-              <div className="backlinks">
-                <h2 style={{ marginLeft: 0 }}>{t("Linked notes")}</h2>
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  {backlinks.map((n) => <Link key={n.id} to={`/doc/${n.id}`} className="badge accent">{n.title}</Link>)}
-                </div>
-              </div>
-            )}
-          </article>
+          <Flex gap={16} align="flex-start" wrap>
+            <Card style={{ flex: "1 1 620px", minWidth: 0 }}
+              title={<Typography.Title level={4} style={{ margin: 0 }}>{d.title}</Typography.Title>}
+              extra={canEdit && (
+                <Space>
+                  <Button icon={<EditOutlined />} onClick={() => setEditing(true)}>{t("Edit")}</Button>
+                  <Popconfirm title={t("Delete “{title}”? This cannot be undone.", { title: d.title })} okButtonProps={{ danger: true }} onConfirm={remove}>
+                    <Button danger icon={<DeleteOutlined />}>{t("Delete")}</Button>
+                  </Popconfirm>
+                </Space>
+              )}>
+              <div className="md" onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />
+            </Card>
+            <Flex vertical gap={16} style={{ flex: "0 0 260px" }}>
+              <Card size="small" title={t("Details")}>
+                <Flex vertical gap={6} style={{ fontSize: 13 }}>
+                  <div><Typography.Text type="secondary">{t("Updated")}</Typography.Text> · {when(d.updatedAt)}</div>
+                  {d.createdBy && <div><Typography.Text type="secondary">{t("Author")}</Typography.Text> · @{d.createdBy}</div>}
+                  {d.filename && <div><Typography.Text type="secondary">{t("File")}</Typography.Text> · {d.filename}</div>}
+                  <div><Typography.Text type="secondary">ID</Typography.Text> · <Typography.Text code copyable style={{ fontSize: 12 }}>{d.id}</Typography.Text></div>
+                </Flex>
+              </Card>
+              <Card size="small" title={t("Linked notes")}>
+                {backlinks.length
+                  ? <Flex gap={6} wrap>{backlinks.map((n) => <Tag key={n.id} style={{ cursor: "pointer" }} onClick={() => navigate(`/doc/${n.id}`)}>{n.title}</Tag>)}</Flex>
+                  : <Typography.Text type="secondary">{t("No links yet")}</Typography.Text>}
+              </Card>
+            </Flex>
+          </Flex>
         )}
-      </Hop>
+      </Loading>
       {editing && d && <NoteEditor doc={d} onClose={() => setEditing(false)} onSaved={() => doc.reload()} />}
     </>
   );
@@ -107,8 +118,8 @@ export function ResolveNote({ title }: { title: string }) {
   const hit = r.data?.find((h) => h.title.toLowerCase() === title.toLowerCase());
   if (hit) return <Redirect to={`/doc/${hit.docId}`} />;
   return (
-    <Hop ready={r.ready}>
-      <div className="card"><Empty title={t("“{title}” has no note yet", { title })}>{t("Notes link to it, but nobody has written it. Editors can create a note with this title.")}</Empty></div>
-    </Hop>
+    <Loading ready={r.ready}>
+      <Card><ChipmunkEmpty title={t("“{title}” has no note yet", { title })}>{t("Notes link to it, but nobody has written it. Editors can create a note with this title.")}</ChipmunkEmpty></Card>
+    </Loading>
   );
 }

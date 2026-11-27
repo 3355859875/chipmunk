@@ -11,30 +11,56 @@ Claude Code、Codex 等 Agent 通过命令行和 Skill 查询、添加，每把 
 
 **简体中文** · [English](README.en.md)
 
-<img src="docs/images/home.png" width="860" alt="知识库">
+<img src="docs/images/home.png" width="860" alt="概览">
 
 </div>
 
-> **状态：v0.1 demo，正在做 M1 企业底座。** 账号与权限、CLI 登录、Markdown 笔记、全文检索、笔记图谱已经可用。
-> 文件入库（PDF、图片、视频）、语义检索、投稿审核在[路线图](docs/roadmap.md)上。
+> **状态：M1 企业底座开发中。** 账号、用户组与三档权限、限定范围的 API Key、审计日志、Docker 部署、企业后台界面已经可用。
+> 文件入库（PDF、图片、视频）、MCP、语义检索、邮件和飞书 / 钉钉推送在[路线图](docs/roadmap.md)上。
 
 ## 能做什么
 
-- **带权限的知识库**：管理员建知识库，决定谁能读、谁能改。搜索、图谱、API 都只看得到你有权读的内容。
-- **会互相链接的笔记**：Markdown 加 `[[双链]]`、相关笔记列表、仿 Obsidian 的关系图（还没写的笔记显示为淡色的幽灵节点）。
+**给 Agent 用**
+- **像 `gh auth login` 一样登录**：`chipmunk login` 打开浏览器，你点授权，命令行拿到自己的 API Key（回环回调 + PKCE；没有浏览器的机器用设备码）。
+- **最小权限的 Key**：分只读和读写，可以只给某几个知识库、设过期时间，随时吊销。Key 的权限永远不超过它的主人。
+- **Skill**：`chipmunk skill install` 把 `SKILL.md` 装进 Claude Code、Codex 和 `~/.agents/skills`，让 Agent 先查再答、注明出处。
+
+**给企业管**
+- **组织与权限**：账号由管理员创建；按部门建用户组；知识库有读者、编辑、管理者三档角色，可以授给个人或整个用户组。搜索、图谱、API 都只看得到有权读的内容。
+- **审计日志**：登录、账号与权限变更、Key 的发放和吊销、文档增删改，以及 Agent 的每次搜索和读取，全部只追加记录，可筛选、可导出。
+- **企业后台**：Ant Design 界面，左侧菜单按角色显示；默认中文，可切英文；浅色 / 深色。
+
+**知识本身**
+- **会互相链接的笔记**：Markdown 加 `[[双链]]`、相关笔记、仿 Obsidian 的关系图。
 - **中英文都能搜**：SQLite FTS5 trigram 索引，不需要中文分词器。
-- **Agent 像 `gh auth login` 一样登录**：`chipmunk login` 打开浏览器，你点授权，命令行拿到自己的 API Key（回环回调 + PKCE；没有浏览器的机器用设备码）。Key 分只读和读写，随时可以吊销。
-- **给 Agent 的 Skill**：`chipmunk skill install` 把 `SKILL.md` 装进 Claude Code、Codex 和 `~/.agents/skills`（pi 等），教它们先查再答、注明出处。
-- **一个进程、一个数据目录**：Bun + SQLite，备份就是复制目录。
+
+**部署和运维**
+- **一个容器、一个数据卷**：Docker 镜像（amd64 / arm64）、公开的 Compose 文件和可审计的安装脚本；在线备份、健康检查、JSON 日志。
 
 <table>
 <tr>
-<td width="50%"><img src="docs/images/graph.png" alt="笔记图谱"></td>
-<td width="50%"><img src="docs/images/loader.png" alt="加载时花栗鼠在骨架条上跳"></td>
+<td width="50%"><img src="docs/images/kb.png" alt="知识库"></td>
+<td width="50%"><img src="docs/images/access.png" alt="成员与权限"></td>
 </tr>
 <tr>
+<td align="center"><sub>知识库</sub></td>
+<td align="center"><sub>成员与权限：按用户组授权</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/agents.png" alt="Agent 接入"></td>
+<td width="50%"><img src="docs/images/audit.png" alt="审计日志"></td>
+</tr>
+<tr>
+<td align="center"><sub>Agent 接入：限定范围、会过期的 Key</sub></td>
+<td align="center"><sub>审计日志</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/doc.png" alt="笔记"></td>
+<td width="50%"><img src="docs/images/graph.png" alt="图谱"></td>
+</tr>
+<tr>
+<td align="center"><sub>笔记与双链</sub></td>
 <td align="center"><sub>笔记图谱</sub></td>
-<td align="center"><sub>加载慢时，花栗鼠在骨架条上跳</sub></td>
 </tr>
 </table>
 
