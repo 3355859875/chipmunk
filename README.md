@@ -2,97 +2,76 @@
 
 <img src="apps/web/public/chipmunk-forager.svg" width="96" alt="chipmunk">
 
-# chipmunk
+# 花栗鼠知识库 Chipmunk
 
-### A self-hosted knowledge base your agents can use.
+### 企业私有部署的 Agent 知识库。
 
-Admins stash documents in; people browse them on the web as linked notes;
-Claude Code, Codex, pi and other agents search and add to them through a CLI and a Skill —
-each with its own revocable key.
+企业把内部资料收进来，按权限分给员工和员工的 AI Agent 使用。
+Claude Code、Codex 等 Agent 通过命令行和 Skill 查询、添加，每把 Key 权限独立、可吊销，Skill 要求 Agent 回答时注明出处。
 
-**English** · [简体中文](README.zh-CN.md)
+**简体中文** · [English](README.en.md)
 
-<img src="docs/images/home.png" width="860" alt="Knowledge bases">
+<img src="docs/images/home.png" width="860" alt="知识库">
 
 </div>
 
-> **Status: v0.1 demo.** Accounts, permissions, CLI login, Markdown notes, full-text search and the note graph work.
-> File ingestion (PDF, images, video), semantic search and the review queue are on the [roadmap](docs/roadmap.md).
+> **状态：v0.1 demo，正在做 M1 企业底座。** 账号与权限、CLI 登录、Markdown 笔记、全文检索、笔记图谱已经可用。
+> 文件入库（PDF、图片、视频）、语义检索、投稿审核在[路线图](docs/roadmap.md)上。
 
-## What it does
+## 能做什么
 
-- **Knowledge bases with permissions.** Admins create knowledge bases and decide who may read or edit each one. Search, the graph and the API only ever see what you may read.
-- **Notes that link.** Markdown with `[[wikilinks]]`, linked-note lists, and an Obsidian-style graph with ghost nodes for notes not yet written.
-- **Search that works for Chinese and English.** SQLite FTS5 with a trigram index — no word segmenter needed.
-- **Agents sign in like `gh auth login`.** `chipmunk login` opens your browser, you approve, the CLI gets its own API key (loopback redirect + PKCE; a device code on machines without a browser). Keys are read-only or read-write and can be revoked any time.
-- **A Skill for your agents.** `chipmunk skill install` puts a `SKILL.md` into Claude Code, Codex and `~/.agents/skills` (pi and others), telling them to search before guessing and to cite what they found.
-- **One process, one data folder.** Bun + SQLite; back up by copying the folder.
+- **带权限的知识库**：管理员建知识库，决定谁能读、谁能改。搜索、图谱、API 都只看得到你有权读的内容。
+- **会互相链接的笔记**：Markdown 加 `[[双链]]`、相关笔记列表、仿 Obsidian 的关系图（还没写的笔记显示为淡色的幽灵节点）。
+- **中英文都能搜**：SQLite FTS5 trigram 索引，不需要中文分词器。
+- **Agent 像 `gh auth login` 一样登录**：`chipmunk login` 打开浏览器，你点授权，命令行拿到自己的 API Key（回环回调 + PKCE；没有浏览器的机器用设备码）。Key 分只读和读写，随时可以吊销。
+- **给 Agent 的 Skill**：`chipmunk skill install` 把 `SKILL.md` 装进 Claude Code、Codex 和 `~/.agents/skills`（pi 等），教它们先查再答、注明出处。
+- **一个进程、一个数据目录**：Bun + SQLite，备份就是复制目录。
 
 <table>
 <tr>
-<td width="50%"><img src="docs/images/graph.png" alt="Note graph"></td>
-<td width="50%"><img src="docs/images/loader.png" alt="The chipmunk hopping on the loading skeleton"></td>
+<td width="50%"><img src="docs/images/graph.png" alt="笔记图谱"></td>
+<td width="50%"><img src="docs/images/loader.png" alt="加载时花栗鼠在骨架条上跳"></td>
 </tr>
 <tr>
-<td align="center"><sub>The note graph</sub></td>
-<td align="center"><sub>Slow loads get a chipmunk hopping on the skeleton</sub></td>
+<td align="center"><sub>笔记图谱</sub></td>
+<td align="center"><sub>加载慢时，花栗鼠在骨架条上跳</sub></td>
 </tr>
 </table>
 
-## Quick start
+## 快速开始
 
-Needs [Bun](https://bun.sh) 1.4+.
+需要 [Bun](https://bun.sh) 1.4+。
 
 ```sh
-git clone <this repository> chipmunk && cd chipmunk
+git clone <本仓库地址> chipmunk && cd chipmunk
 bun install
-bun run build      # web app and the chipmunk CLI binary
-bun run start      # serves the API and the web app on :4517
+bun run build      # 构建网页和 chipmunk 命令行
+bun run start      # 在 :4517 提供 API 和网页
 ```
 
-The first start prints a **setup code**. Open `http://<host>:4517/setup`, enter it and create the admin. Settings are environment variables — see [`.env.example`](.env.example).
+第一次启动会打印**初始化码**。打开 `http://<主机>:4517/setup`，输入初始化码，创建管理员。配置都是环境变量，见 [`.env.example`](.env.example)。
 
-### Connect an agent
+### 接入 Agent
 
 ```sh
-packages/cli/dist/chipmunk login --server <host>:4517          # approve in the browser
-packages/cli/dist/chipmunk skill install                       # Claude Code, Codex, ~/.agents
-chipmunk search "rollback" --json                              # what the agent will run
+packages/cli/dist/chipmunk login --server <主机>:4517     # 在浏览器里点授权
+packages/cli/dist/chipmunk skill install                  # 装进 Claude Code、Codex、~/.agents
+chipmunk search "回滚" --json                             # Agent 会这样查
 ```
 
-Add `--scope write` to let it add notes, or `--device` on a machine with no browser. See [docs/cli.md](docs/cli.md).
+要让它能添加笔记，加 `--scope write`；没有浏览器的机器加 `--device`。详见 [docs/cli.md](docs/cli.md)。
 
-## How it fits together
+## 文档
 
-```
-browser ──► apps/web (React) ──same origin──► apps/server (Bun + Hono) ──► SQLite (+ FTS5)
-agent ──Skill──► chipmunk CLI ──API key──────┘
-```
+[架构](docs/architecture.md) · [鉴权](docs/auth.md) · [API](docs/api.md) · [命令行与 Skill](docs/cli.md) · [网页设计](docs/ui.md) · [开发](docs/development.md) · [路线图](docs/roadmap.md) · [决策记录](docs/decisions/)
 
-| Folder | What |
-| --- | --- |
-| `apps/server` | HTTP API, auth, storage; also serves the built web app |
-| `apps/web` | The web app |
-| `packages/cli` | `chipmunk`, compiled to a single binary |
-| `packages/sdk` | Types and API client shared by all three |
-| `skills/chipmunk` | The Agent Skill |
-| `docs/` | Architecture, auth, API, CLI, UI, decisions (in Chinese for now) |
+欢迎提 Issue 和 PR，请先看 [CONTRIBUTING.md](CONTRIBUTING.md)；安全问题请按 [SECURITY.md](SECURITY.md) 私下报告。
 
-## Development
+## 致谢
 
-```sh
-bun run dev        # server on :4517 with reload, web on :5173
-bun test           # server, CLI end-to-end and web tests
-bun run typecheck
-```
+- [magpie](https://github.com/yetone/magpie)：网页的外观，以及「加载时小动物在骨架条上跳」的创意（MIT，见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)）。
+- [pi](https://github.com/badlogic/pi-mono)：计划用于文档入库的 Agent 工具包。
 
-See [docs/development.md](docs/development.md). Issues and pull requests are welcome — please read [CONTRIBUTING.md](CONTRIBUTING.md), and report security problems privately as described in [SECURITY.md](SECURITY.md).
-
-## Acknowledgements
-
-- [magpie](https://github.com/yetone/magpie) — the look of the web app and the idea of an animal hopping on the loading skeleton (MIT; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
-- [pi](https://github.com/badlogic/pi-mono) — the agent toolkit planned for document ingestion.
-
-## License
+## 许可证
 
 [MIT](LICENSE)
