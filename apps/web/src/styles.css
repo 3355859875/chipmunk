@@ -25,9 +25,6 @@
   --amber-soft: #fbf0dc;
   --skel: #e6e3df;
   --skel-hi: #d6d1ca;
-  --chip-body: #c47a3f;
-  --chip-dark: #5b3a22;
-  --chip-light: #f4dfc4;
   --shadow: 0 16px 44px rgba(28, 22, 16, .14), 0 2px 8px rgba(28, 22, 16, .06), 0 0 0 .5px rgba(28, 22, 16, .1);
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Segoe UI", system-ui, sans-serif;
   --code: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -42,7 +39,6 @@
     --accent: #e08a4f; --accent-hover: #ea9a62; --accent-soft: #3b2a1f; --accent-fg: #1b1a19;
     --green: #4cc488; --green-soft: #1d3328; --red: #ef6b6b; --red-soft: #3a2222; --amber: #e3a44a; --amber-soft: #392c19;
     --skel: #2f2e2c; --skel-hi: #403d3a;
-    --chip-body: #d48b52; --chip-dark: #3a2616; --chip-light: #f2dcc0;
     --shadow: 0 16px 44px rgba(0, 0, 0, .5), 0 0 0 .5px rgba(255, 255, 255, .08);
     color-scheme: dark;
   }
@@ -53,7 +49,6 @@
   --accent: #e08a4f; --accent-hover: #ea9a62; --accent-soft: #3b2a1f; --accent-fg: #1b1a19;
   --green: #4cc488; --green-soft: #1d3328; --red: #ef6b6b; --red-soft: #3a2222; --amber: #e3a44a; --amber-soft: #392c19;
   --skel: #2f2e2c; --skel-hi: #403d3a;
-  --chip-body: #d48b52; --chip-dark: #3a2616; --chip-light: #f2dcc0;
   --shadow: 0 16px 44px rgba(0, 0, 0, .5), 0 0 0 .5px rgba(255, 255, 255, .08);
   color-scheme: dark;
 }
@@ -69,7 +64,8 @@ code, pre, kbd { font-family: var(--code); font-size: 12.5px; }
 .topbar { position: sticky; top: 0; z-index: 20; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
   gap: 16px; padding: 14px 24px; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(12px); }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 650; font-size: 16px; letter-spacing: -.01em; }
-.brand svg { width: 26px; height: 26px; }
+.chipmunk { display: block; user-select: none; }
+.brand .chipmunk { width: 30px; height: 30px; margin: -2px 0; }
 .nav { display: flex; gap: 2px; padding: 3px; background: var(--track); border-radius: 10px; }
 .nav a { padding: 5px 14px; border-radius: 7px; color: var(--fg-2); font-weight: 500; white-space: nowrap; }
 .nav a:hover { color: var(--fg); }
@@ -131,6 +127,8 @@ h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: v
 .seg { display: inline-flex; padding: 3px; gap: 2px; background: var(--track); border-radius: 9px; }
 .seg button { border: 0; background: transparent; padding: 4px 12px; border-radius: 6px; cursor: pointer; color: var(--fg-2); }
 .seg button.on { background: var(--card); color: var(--fg); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+.seg.small { padding: 2px; border-radius: 8px; }
+.seg.small button { padding: 2px 9px; font-size: 12.5px; font-weight: 550; }
 .badge { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 10px; font-size: 11.5px;
   font-weight: 600; background: var(--pill); color: var(--fg-2); }
 .badge.accent { background: var(--accent-soft); color: var(--accent); }
@@ -166,7 +164,7 @@ pre.cmd { margin: 0; padding: 12px 14px; border-radius: 8px; background: var(--p
 .center { min-height: calc(100vh - 80px); display: grid; place-items: center; padding: 24px; }
 .authcard { width: min(400px, 100%); padding: 30px; }
 .authcard .logo { display: flex; justify-content: center; margin-bottom: 10px; }
-.authcard .logo svg { width: 56px; height: 56px; }
+.authcard .logo .chipmunk { width: 76px; height: 76px; }
 .authcard h1 { text-align: center; margin-bottom: 4px; }
 .authcard .lead { text-align: center; margin-bottom: 22px; }
 .authcard .btn.big { width: 100%; }
@@ -210,16 +208,14 @@ pre.cmd { margin: 0; padding: 12px 14px; border-radius: 8px; background: var(--p
 .hop:not([data-chip]) svg.bars path { animation: skel 1.4s ease-in-out infinite alternate; }
 @keyframes skel { from { opacity: 1; } to { opacity: .55; } }
 .critter { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 2; will-change: transform; }
-.critter svg { position: absolute; left: -17px; top: -33px; width: 34px; height: 34px; overflow: visible; }
-.critter .tail { transform-box: view-box; transform-origin: 11px 23px; }
-.critter[data-air] .tail { animation: wag .18s ease-in-out infinite alternate; }
-@keyframes wag { from { transform: rotate(-10deg); } to { transform: rotate(12deg); } }
+/* 44px box, placed so its feet, at (0.54, 0.88) of the drawing, are on the point. */
+.critter img { position: absolute; left: -24px; top: -39px; width: 44px; height: 44px; display: block; user-select: none; }
 @media (prefers-reduced-motion: reduce) {
-  .hop svg.bars path, .critter .tail { animation: none !important; }
+  .hop svg.bars path { animation: none !important; }
 }
 
 .empty { text-align: center; padding: 48px 20px; color: var(--muted); }
-.empty svg { width: 54px; height: 54px; opacity: .9; margin-bottom: 8px; }
+.empty .chipmunk { width: 64px; height: 64px; margin: 0 auto 8px; }
 .empty .title { color: var(--fg); font-weight: 600; font-size: 15px; margin-bottom: 4px; }
 
 @media (max-width: 760px) {

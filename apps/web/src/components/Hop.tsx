@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePrefs } from "../prefs";
-import { CHIPMUNK_SVG } from "./Chipmunk";
+import { CHIPMUNK_URL } from "./Chipmunk";
 
 /*
  * What is loading has the chipmunk on it. Adapted from magpie's skeleton
@@ -89,7 +89,7 @@ function animate(box: HTMLDivElement, expose: (c: Ctl) => void): () => void {
   const paths = [...box.querySelectorAll<SVGPathElement>("svg.bars path")];
   const critter = document.createElement("div");
   critter.className = "critter";
-  critter.innerHTML = `<svg viewBox="0 0 32 32">${CHIPMUNK_SVG}</svg>`;
+  critter.innerHTML = `<img src="${CHIPMUNK_URL}" alt="" draggable="false">`;
   box.append(critter);
 
   const bars = WIDTHS.map((_, i) => ({ y: TOP + i * GAP, d: 0, v: 0, bx: 0, hold: false }));

@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="apps/web/public/favicon.svg" width="96" alt="chipmunk">
+<img src="apps/web/public/chipmunk-forager.svg" width="96" alt="chipmunk">
 
 # chipmunk
 

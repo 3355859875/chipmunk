@@ -25,12 +25,10 @@ export function Settings() {
   return (
     <>
       <h1>{t("Settings")}</h1>
-      <p className="lead">{t("Look and language are kept in this browser.")}</p>
+      <p className="lead">{t("Look is kept in this browser; switch the language at the top right.")}</p>
       <div className="card list">
         <div className="item"><div className="main"><div className="title">{t("Theme")}</div></div>
           {seg(p.theme, [["system", t("System")], ["light", t("Light")], ["dark", t("Dark")]], (theme) => setPrefs({ theme }))}</div>
-        <div className="item"><div className="main"><div className="title">{t("Language")}</div></div>
-          {seg(p.lang, [["zh", "中文"], ["en", "English"]], (lang) => setPrefs({ lang }))}</div>
         <div className="item"><div className="main"><div className="title">{t("Loading chipmunk")}</div><div className="sub">{t("A chipmunk hops on whatever takes a moment to load. Turn it off for a quieter screen.")}</div></div>
           {seg(p.hop ? "on" : "off", [["on", t("On")], ["off", t("Off")]], (v) => setPrefs({ hop: v === "on" }))}</div>
       </div>

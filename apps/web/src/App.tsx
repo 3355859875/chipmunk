@@ -4,7 +4,7 @@ import { Hop } from "./components/Hop";
 import { Icon } from "./components/icons";
 import { Toasts } from "./components/ui";
 import { t } from "./i18n";
-import { setPrefs, usePrefs } from "./prefs";
+import { type Lang, setPrefs, usePrefs } from "./prefs";
 import { Link, Redirect, match, navigate, useLocation } from "./router";
 import { useSession } from "./session";
 import { Admin } from "./pages/Admin";
@@ -84,14 +84,44 @@ function TopBar({ bare }: { bare?: boolean }) {
       {!bare && user ? (
         <nav className="nav">{tabs.map((x) => <Link key={x.to} to={x.to} className={x.on ? "on" : ""}>{x.label}</Link>)}</nav>
       ) : <span />}
-      <div className="topright">{user && !bare && <UserMenu />}</div>
+      <div className="topright">
+        <LangSwitch />
+        <ThemeToggle />
+        {user && !bare && <UserMenu />}
+      </div>
     </header>
+  );
+}
+
+/** 中 / EN, beside the theme toggle on every page (also kept in localStorage). */
+function LangSwitch() {
+  const { lang } = usePrefs();
+  const opts: [Lang, string, string][] = [["zh", "中", "中文"], ["en", "EN", "English"]];
+  return (
+    <div className="seg small" role="group" aria-label={t("Language")}>
+      {opts.map(([v, short, long]) => (
+        <button key={v} type="button" className={lang === v ? "on" : ""} aria-pressed={lang === v} title={long} lang={v === "zh" ? "zh-CN" : "en"}
+          onClick={() => setPrefs({ lang: v })}>{short}</button>
+      ))}
+    </div>
+  );
+}
+
+function ThemeToggle() {
+  const { theme } = usePrefs();
+  const dark = theme === "dark" || (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+  return (
+    <button className="btn ghost icon" title={t("Theme")} aria-label={t("Theme")} onClick={() => setPrefs({ theme: dark ? "light" : "dark" })}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round">
+        {dark ? <path d="M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4" />
+          : <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />}
+      </svg>
+    </button>
   );
 }
 
 function UserMenu() {
   const { user, logout } = useSession();
-  const prefs = usePrefs();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -100,15 +130,8 @@ function UserMenu() {
     addEventListener("mousedown", close);
     return () => removeEventListener("mousedown", close);
   }, [open]);
-  const dark = prefs.theme === "dark" || (prefs.theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
   return (
     <div style={{ position: "relative" }} ref={ref}>
-      <button className="btn ghost icon" title={t("Theme")} onClick={() => setPrefs({ theme: dark ? "light" : "dark" })}>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round">
-          {dark ? <path d="M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4" />
-            : <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />}
-        </svg>
-      </button>
       <button className="btn ghost" onClick={() => setOpen(!open)}><Icon name="user" />{user!.displayName}</button>
       {open && (
         <div className="menu" onClick={() => setOpen(false)}>

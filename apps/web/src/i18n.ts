@@ -70,7 +70,7 @@ export const ZH: Record<string, string> = {
   "Link to other notes with [[Their title]].": "用 [[笔记标题]] 链接到其他笔记。",
   "Linked notes": "相关笔记",
   "Loading chipmunk": "加载花栗鼠",
-  "Look and language are kept in this browser.": "外观和语言保存在这个浏览器里。",
+  "Look is kept in this browser; switch the language at the top right.": "外观保存在这个浏览器里；语言在右上角切换。",
   "Lowercase letters, digits and -; used in the CLI, e.g. --kb research": "小写字母、数字和 -；命令行里用它，如 --kb research",
   "Markdown and text for now; PDF, images and video are coming.": "目前支持 Markdown 和纯文本；PDF、图片、视频随后支持。",
   "Members": "成员",
