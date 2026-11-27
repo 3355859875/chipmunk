@@ -7,6 +7,7 @@ import type { Config } from "./config";
 import type { AppEnv, Deps } from "./context";
 import type { DB } from "./db";
 import { ApiError } from "./lib/errors";
+import { Logger } from "./lib/log";
 import { RateLimiter } from "./lib/ratelimit";
 import { randomString, USER_CODE_ALPHABET } from "./lib/util";
 import { auditRoutes } from "./routes/audit";
@@ -33,6 +34,8 @@ export function createApp(opts: CreateAppOptions) {
     config: opts.config,
     setup: { token: countUsers(opts.db) === 0 ? (opts.setupToken ?? randomString(8, USER_CODE_ALPHABET)) : null },
     loginLimiter: new RateLimiter(10, 15 * 60_000),
+    log: new Logger(opts.config.logFormat),
+    startedAt: new Date(),
   };
 
   const app = new Hono<AppEnv>();
@@ -50,13 +53,28 @@ export function createApp(opts: CreateAppOptions) {
 
   app.use("*", async (c, next) => {
     c.set("deps", deps);
+    // Keep a caller's request id if it looks like one, so logs line up across a proxy.
+    const incoming = c.req.header("x-request-id");
+    c.set("requestId", incoming && /^[\w.-]{1,64}$/.test(incoming) ? incoming : randomString(12));
+    c.header("x-request-id", c.get("requestId"));
     await next();
+  });
+
+  // One log line per API call.
+  app.use("/api/*", async (c, next) => {
+    const started = performance.now();
+    await next();
+    const p = c.get("principal");
+    deps.log.info("request", {
+      id: c.get("requestId"), method: c.req.method, path: new URL(c.req.url).pathname, status: c.res.status,
+      ms: Math.round(performance.now() - started), user: p?.user.username, via: p?.via,
+    });
   });
 
   app.onError((err, c) => {
     if (err instanceof ApiError) return c.json({ error: err.code, message: err.message }, err.status);
-    console.error(err);
-    return c.json({ error: "internal", message: "Something went wrong on the server" }, 500);
+    deps.log.error("unhandled error", { id: c.get("requestId"), error: err instanceof Error ? err.stack ?? err.message : String(err) });
+    return c.json({ error: "internal", message: `Something went wrong on the server (request ${c.get("requestId")})` }, 500);
   });
 
   const api = new Hono<AppEnv>();

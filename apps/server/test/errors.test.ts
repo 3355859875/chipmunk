@@ -17,14 +17,14 @@ function usedCodes(): Set<string> {
   const patterns = [
     /(?:badRequest|conflict)\("([a-z_]+)"/g,
     /new ApiError\(\d+, "([a-z_]+)"/g,
-    /error: "([a-z_]+)"/g,
-    /\| "([a-z_]+)"/g, // union members of returned error types, e.g. PollResult
   ];
   const codes = new Set<string>();
   for (const re of patterns) for (const m of text.matchAll(re)) codes.add(m[1]!);
+  // `error: "a" | "b"` in result types (e.g. PollResult), and `error: "a"` in literals
+  for (const m of text.matchAll(/error: ("[a-z_]+"(?: \| "[a-z_]+")*)/g)) {
+    for (const c of m[1]!.matchAll(/"([a-z_]+)"/g)) codes.add(c[1]!);
+  }
   for (const fixed of ["unauthorized", "forbidden", "not_found"]) codes.add(fixed); // lib/errors.ts helpers
-  // union members that are not error codes
-  for (const notError of ["session", "key", "anonymous", "system", "invalid", "expired", "pending", "approved", "denied", "consumed", "web", "cli", "read", "write", "reader", "editor", "manager", "admin", "member"]) codes.delete(notError);
   return codes;
 }
 

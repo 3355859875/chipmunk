@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "bun --watch src/index.ts",
     "start": "bun src/index.ts",
-    "test": "bun test"
+    "test": "bun test",
+    "admin": "bun src/admin.ts"
   },
   "dependencies": {
     "@chipmunk/sdk": "workspace:*",

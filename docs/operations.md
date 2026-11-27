@@ -1,0 +1,63 @@
+# 运维
+
+## 配置
+
+全部是环境变量，示例见 [`.env.example`](../.env.example)。
+
+| 变量 | 默认 | 说明 |
+| --- | --- | --- |
+| `CHIPMUNK_PORT` | `4517` | 监听端口 |
+| `CHIPMUNK_HOST` | `0.0.0.0` | 监听地址 |
+| `CHIPMUNK_DATA_DIR` | `./data` | 数据目录：数据库在 `chipmunk.db`，备份默认放 `backups/` |
+| `CHIPMUNK_PUBLIC_URL` | 无 | 浏览器和 CLI 访问本服务的地址；放在反向代理后面时要设 |
+| `CHIPMUNK_AUDIT_RETENTION_DAYS` | `365` | 审计日志保留天数，`0` 为永久保留 |
+| `CHIPMUNK_LOG_FORMAT` | 终端里 `text`，否则 `json` | `json` / `text` / `off` |
+
+## 健康检查
+
+`GET /api/health`，不需要登录：
+
+```json
+{ "name": "chipmunk", "version": "0.1.0", "status": "ok", "database": "ok", "schema": 4, "startedAt": "…", "uptimeS": 120 }
+```
+
+数据库能查询时返回 200，否则 503（`status: "degraded"`）。容器编排、负载均衡的健康检查用它。
+
+## 日志
+
+- 每个 API 请求一行：请求 ID、方法、路径、状态码、耗时、用户、方式（会话 / Key）。
+- 每个响应都带 `X-Request-Id` 头；请求里带了合法的 `X-Request-Id`（如反向代理生成的）会沿用，方便对日志。500 错误的提示里也有请求 ID。
+- JSON 格式（容器里默认）一行一个对象，可直接送进日志系统：
+
+  ```json
+  {"t":"2026-11-28T08:00:00.000Z","level":"info","msg":"request","id":"R5pCTtehfzaW","method":"GET","path":"/api/kbs","status":200,"ms":3,"user":"amy","via":"key"}
+  ```
+
+- 首次启动时的初始化码也写在日志里（JSON 格式下是 `setupCode` 字段）。
+
+## 备份与恢复
+
+数据都在数据目录里。备份可以在服务运行时做：
+
+```sh
+bun run backup                 # 备份到 $CHIPMUNK_DATA_DIR/backups/chipmunk-<时间>.db
+bun run backup -- /mnt/nas     # 备份到指定目录
+```
+
+备份用 SQLite 的 `VACUUM INTO`，拿到的是某一时刻的一致快照，做完会检查完整性。建议每天定时备份一次，并把备份目录同步到另一台机器。
+
+恢复要先停服务：
+
+```sh
+bun run restore -- /mnt/nas/chipmunk-20261128-020000.db
+```
+
+- 恢复前先检查备份文件的完整性；当前数据库另存为 `chipmunk.db.before-restore-<时间>`。
+- 旧版本的备份恢复后会自动升级到当前的数据库结构。
+- 检测到服务还在运行（预写日志在用）会拒绝；确认没在运行时可加 `--force`。
+
+## 升级
+
+1. 备份（见上）。
+2. 换新版本，重启服务。数据库结构在启动时自动迁移（`/api/health` 里的 `schema` 是当前结构版本）。
+3. 迁移只向前；要回退版本，用升级前的备份恢复。

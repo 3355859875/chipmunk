@@ -2,13 +2,18 @@
   "name": "chipmunk-monorepo",
   "private": true,
   "type": "module",
-  "workspaces": ["apps/*", "packages/*"],
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
     "dev": "bun run --filter '@chipmunk/server' --filter '@chipmunk/web' dev",
     "build": "bun run --filter '@chipmunk/web' build && bun run --filter '@chipmunk/cli' build",
     "start": "bun run --filter '@chipmunk/server' start",
     "test": "bun test",
-    "typecheck": "tsc -p apps/server && tsc -p apps/web && tsc -p packages/cli && tsc -p packages/sdk"
+    "typecheck": "tsc -p apps/server && tsc -p apps/web && tsc -p packages/cli && tsc -p packages/sdk",
+    "backup": "bun apps/server/src/admin.ts backup",
+    "restore": "bun apps/server/src/admin.ts restore"
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",

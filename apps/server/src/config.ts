@@ -1,4 +1,5 @@
 import { resolve } from "node:path";
+import type { LogFormat } from "./lib/log";
 
 export interface Config {
   port: number;
@@ -11,6 +12,8 @@ export interface Config {
   version: string;
   /** Days to keep audit entries; 0 keeps them forever. */
   auditRetentionDays: number;
+  /** json (default off a terminal), text (default on one), or off */
+  logFormat: LogFormat;
 }
 
 export const VERSION = "0.1.0";
@@ -21,6 +24,12 @@ function nonNegativeInt(env: Record<string, string | undefined>, name: string, f
   const n = Number(raw);
   if (!Number.isInteger(n) || n < 0) throw new Error(`${name} must be a whole number, 0 or more: ${raw}`);
   return n;
+}
+
+function logFormat(raw: string | undefined): LogFormat {
+  if (!raw) return process.stdout.isTTY ? "text" : "json";
+  if (raw === "json" || raw === "text" || raw === "off") return raw;
+  throw new Error(`CHIPMUNK_LOG_FORMAT must be json, text or off: ${raw}`);
 }
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
@@ -34,5 +43,6 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     webDist: env.CHIPMUNK_WEB_DIST ?? resolve(import.meta.dir, "../../web/dist"),
     version: VERSION,
     auditRetentionDays: nonNegativeInt(env, "CHIPMUNK_AUDIT_RETENTION_DAYS", 365),
+    logFormat: logFormat(env.CHIPMUNK_LOG_FORMAT),
   };
 }

@@ -7,7 +7,7 @@ export const ORIGIN = "http://chipmunk.test";
 
 export function makeServer() {
   const db = openDb(":memory:");
-  const config = { ...loadConfig({}), webDist: null };
+  const config = { ...loadConfig({}), webDist: null, logFormat: "off" as const };
   const { app, deps } = createApp({ db, config, setupToken: SETUP });
   return { app, db, deps };
 }

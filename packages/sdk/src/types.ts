@@ -117,6 +117,12 @@ export interface Graph {
 export interface Health {
   name: "chipmunk";
   version: string;
+  status: "ok" | "degraded";
+  database: "ok" | "error";
+  /** Schema version (number of migrations applied) */
+  schema: number;
+  startedAt: string;
+  uptimeS: number;
 }
 
 /** Returned once, when a key is created; the secret is never shown again. */

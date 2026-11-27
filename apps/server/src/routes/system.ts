@@ -9,7 +9,26 @@ import { startSession } from "./auth";
 
 export const system = new Hono<AppEnv>();
 
-system.get("/health", (c) => c.json({ name: "chipmunk", version: c.get("deps").config.version }));
+/** Liveness and readiness in one: 200 when the database answers, 503 when it does not. */
+system.get("/health", (c) => {
+  const { db, config, startedAt } = c.get("deps");
+  let database: "ok" | "error" = "ok";
+  try {
+    db.query("SELECT 1").get();
+  } catch {
+    database = "error";
+  }
+  const { user_version: schema } = (database === "ok" ? db.query("PRAGMA user_version").get() : { user_version: -1 }) as { user_version: number };
+  return c.json({
+    name: "chipmunk" as const,
+    version: config.version,
+    status: database === "ok" ? "ok" : "degraded",
+    database,
+    schema,
+    startedAt: startedAt.toISOString(),
+    uptimeS: Math.round((Date.now() - startedAt.getTime()) / 1000),
+  }, database === "ok" ? 200 : 503);
+});
 
 system.get("/setup", (c) => c.json({ needsSetup: countUsers(c.get("deps").db) === 0 }));
 
