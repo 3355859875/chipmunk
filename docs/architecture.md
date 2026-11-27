@@ -59,7 +59,7 @@ auth_codes / device_codes    CLI 登录过程中的一次性凭证
 
 ## 入库流水线（规划）
 
-参考：`自建知识库怎样降低建库token成本`（作者知识库里的分析）——大模型只做**抽取**，笔记和双链由程序生成。
+思路：大模型只做**抽取**（输出短 JSON），笔记和双链由程序生成，省 token 也更可复现。参考 Karpathy 的「LLM Wiki」做法、Anthropic 的 [Contextual Retrieval](https://www.anthropic.com/news/contextual-retrieval)、[HippoRAG](https://arxiv.org/abs/2405.14831)。
 
 ```
 上传文件 → 提取（规则，不花 token）
