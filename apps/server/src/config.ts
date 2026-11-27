@@ -14,6 +14,10 @@ export interface Config {
   auditRetentionDays: number;
   /** json (default off a terminal), text (default on one), or off */
   logFormat: LogFormat;
+  /** Largest file one upload may carry, in bytes. */
+  maxUploadBytes: number;
+  /** Let web-page import reach private and loopback addresses (an intranet wiki, say). Off by default. */
+  importPrivateUrls: boolean;
 }
 
 export const VERSION = "0.1.0";
@@ -24,6 +28,13 @@ function nonNegativeInt(env: Record<string, string | undefined>, name: string, f
   const n = Number(raw);
   if (!Number.isInteger(n) || n < 0) throw new Error(`${name} must be a whole number, 0 or more: ${raw}`);
   return n;
+}
+
+function bool(env: Record<string, string | undefined>, name: string): boolean {
+  const raw = (env[name] ?? "").toLowerCase();
+  if (raw === "" || raw === "0" || raw === "false" || raw === "no") return false;
+  if (raw === "1" || raw === "true" || raw === "yes") return true;
+  throw new Error(`${name} must be true or false: ${env[name]}`);
 }
 
 function logFormat(raw: string | undefined): LogFormat {
@@ -44,5 +55,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     version: VERSION,
     auditRetentionDays: nonNegativeInt(env, "CHIPMUNK_AUDIT_RETENTION_DAYS", 365),
     logFormat: logFormat(env.CHIPMUNK_LOG_FORMAT),
+    maxUploadBytes: Math.max(1, nonNegativeInt(env, "CHIPMUNK_MAX_UPLOAD_MB", 50)) * 1024 * 1024,
+    importPrivateUrls: bool(env, "CHIPMUNK_IMPORT_PRIVATE_URLS"),
   };
 }

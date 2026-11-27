@@ -33,11 +33,11 @@ overview.openapi(createRoute({
   const recentDocs = db.query(`
     SELECT d.id, d.title, d.updated_at AS updatedAt, kb.slug AS kbSlug, kb.name AS kbName
     FROM documents d JOIN knowledge_bases kb ON kb.id = d.kb_id
-    WHERE ${docAcl.sql} ORDER BY d.updated_at DESC LIMIT 8`).all(...docAcl.params) as Overview["recentDocs"];
+    WHERE d.kind = 'note' AND ${docAcl.sql} ORDER BY d.updated_at DESC LIMIT 8`).all(...docAcl.params) as Overview["recentDocs"];
 
   const body: Overview = {
     kbs: count(db.query(`SELECT COUNT(*) AS n FROM knowledge_bases kb WHERE ${acl.sql}`).get(...acl.params)),
-    docs: count(db.query(`SELECT COUNT(*) AS n FROM documents d WHERE ${docAcl.sql}`).get(...docAcl.params)),
+    docs: count(db.query(`SELECT COUNT(*) AS n FROM documents d WHERE d.kind = 'note' AND ${docAcl.sql}`).get(...docAcl.params)),
     activeKeys: count(db.query(`SELECT COUNT(*) AS n FROM api_keys WHERE user_id = ? AND revoked_at IS NULL
                                 AND (expires_at IS NULL OR expires_at > ?)`).get(p.user.id, new Date().toISOString())),
     agentQueries7d,

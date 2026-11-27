@@ -42,12 +42,16 @@
 | PUT | `/kbs/:ref/members` | 管理者 | `{ userId, role: "reader" \| "editor" \| "manager" \| null }` |
 | PUT | `/kbs/:ref/groups` | 管理者 | `{ groupId, role: … \| null }` |
 | GET | `/kbs/:ref/docs` | 读 | 文档列表 |
-| POST | `/kbs/:ref/docs` | 编辑 + write | JSON `{ content, title?, filename? }`，或 multipart `file`（.md/.markdown/.txt，≤2 MB） |
-| GET / PUT / DELETE | `/docs/:id` | 读 / 编辑 / 编辑 | |
+| POST | `/kbs/:ref/docs` | 编辑 + write | 写笔记：JSON `{ content, title?, filename? }`；导入文件：multipart `file`（+ 可选 `title`），收 .md .markdown .txt（≤2 MB）和 .docx .pptx .pdf .html .htm .png .jpg .jpeg .gif .webp（≤`CHIPMUNK_MAX_UPLOAD_MB`，默认 50）。返回 `{ doc, images, duplicate }`：新建 201；同一知识库已有同一份文件时 200、`duplicate: true`、`doc` 是已有的那篇 |
+| POST | `/kbs/:ref/docs/from-url` | 编辑 + write | `{ url, title? }` 导入一个网页（正文 + 图片，记下网址），返回同上。默认拒绝内网 / 本机地址（`url_not_allowed`） |
+| GET / PUT / DELETE | `/docs/:id` | 读 / 编辑 / 编辑 | 删除时，从它提取的图片节点一并删除 |
+| GET | `/docs/:id/file` | 读 | 文档背后存的文件：导入的原文件（下载），或图片节点的图片（内联显示）。带 `sandbox` CSP，不会被当成本站页面执行 |
 | GET | `/search?q&kb&limit` | 读 | `{ hits: [{ docId, kbSlug, title, snippet, score }] }`，命中部分用 «» 包住 |
 | GET | `/graph?kb` | 读 | `{ nodes, links }`，见 architecture.md「知识图谱」 |
 | GET | `/audit?actor&action&kb&from&to&before&limit` | 管理员 | `{ entries, next }`，新的在前；`action` 以 `.` 结尾时按前缀筛（如 `agent.`）；翻页把 `next` 作为 `before` 传回 |
 | GET | `/audit/export.csv` | 管理员 | 同样的筛选条件，导出 CSV（UTF-8 带 BOM，Excel 直接打开），最多 10 万行 |
+
+**导入的结果**（见 [ADR 0008](decisions/0008-file-import.md)）：文件转成一篇 Markdown 笔记（`kind: "note"`，`sourceType` 是 `docx` / `pptx` / `pdf` / `html` / `web` / `markdown` / `text`）；里面的每张图片成为一个图片文档（`kind: "image"`，`parentId` 指向那篇笔记），笔记里图片原来的位置换成 `[图 N：说明](/doc/<图片 id>)`。`docCount` 和搜索只算笔记。
 
 知识库角色有三档：reader（读者）只读；editor（编辑）还能增删改文档；manager（管理者）还能管成员和设置。一个人的角色取个人角色和所在用户组角色中**最高**的那个；管理员在所有知识库上都是 manager。「读」= 任一角色；「编辑」= editor 或 manager；「管理者」= manager，且只能在网页会话里操作，API Key 不行。看不到的知识库和文档一律 404。
 

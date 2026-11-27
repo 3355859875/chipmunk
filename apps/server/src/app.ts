@@ -17,6 +17,7 @@ import { auth } from "./routes/auth";
 import { cli } from "./routes/cli";
 import { docs } from "./routes/docs";
 import { groups } from "./routes/groups";
+import { imports } from "./routes/imports";
 import { overview } from "./routes/overview";
 import { kbs } from "./routes/kbs";
 import { keys } from "./routes/keys";
@@ -43,7 +44,7 @@ export function createApp(opts: CreateAppOptions) {
 
   const app = new Hono<AppEnv>();
 
-  app.use("*", secureHeaders({
+  const pageHeaders = secureHeaders({
     contentSecurityPolicy: {
       defaultSrc: ["'self'"],
       styleSrc: ["'self'", "'unsafe-inline'"],
@@ -52,7 +53,14 @@ export function createApp(opts: CreateAppOptions) {
       frameAncestors: ["'none'"],
     },
     referrerPolicy: "no-referrer",
-  }));
+  });
+  // Stored files are whatever people uploaded: opened directly, they must never run as a page of this site.
+  const fileHeaders = secureHeaders({
+    contentSecurityPolicy: { defaultSrc: ["'none'"], imgSrc: ["'self'"], styleSrc: ["'unsafe-inline'"], sandbox: [] },
+    crossOriginResourcePolicy: "same-origin",
+    referrerPolicy: "no-referrer",
+  });
+  app.use("*", (c, next) => (/^\/api\/docs\/[^/]+\/file$/.test(c.req.path) ? fileHeaders(c, next) : pageHeaders(c, next)));
 
   app.use("*", async (c, next) => {
     c.set("deps", deps);
@@ -87,7 +95,7 @@ export function createApp(opts: CreateAppOptions) {
 
   const api = newRouter();
   api.use("*", identify, sameOrigin);
-  for (const r of [system, auth, keys, cli, users, groups, kbs, docs, auditRoutes, overview]) api.route("/", r);
+  for (const r of [system, auth, keys, cli, users, groups, kbs, imports, docs, auditRoutes, overview]) api.route("/", r);
   describeApi(api, opts.config.version);
   api.all("*", (c) => c.json({ error: "not_found", message: "No such endpoint" }, 404));
   app.route("/api", api);

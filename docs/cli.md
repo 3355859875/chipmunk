@@ -35,7 +35,8 @@ chipmunk login --kb pv,ops --expires 90              # 这把 key 只能访问 p
 | `chipmunk docs <kb>` | 某个知识库的文档 |
 | `chipmunk search <查询> [--kb slug] [--limit N]` | 全文检索，命中处用 «» 标出 |
 | `chipmunk get <doc-id>` | 整篇文档 |
-| `chipmunk add <文件或 -> --kb slug [--title T]` | 添加 Markdown / 文本（需要 write key 和 editor 权限）；`-` 从标准输入读 |
+| `chipmunk add <文件或 -> --kb slug [--title T]` | 导入文件：Markdown、文本、Word、PowerPoint、PDF、HTML、图片（需要 write key 和 editor 权限）；文件里的图片单独成为图片文档；同一份文件再传会提示已存在；`-` 从标准输入读 Markdown |
+| `chipmunk add --url 网址 --kb slug [--title T]` | 导入一个网页（由服务端抓取） |
 | `chipmunk logout` | 在服务端吊销这把 key，并删除本地凭据 |
 | `chipmunk skill install [--agent claude\|codex\|agents\|all] [--dir 路径]` | 安装 Agent Skill |
 | `chipmunk skill show` | 打印 Skill 内容 |

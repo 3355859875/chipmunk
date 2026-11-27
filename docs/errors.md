@@ -44,5 +44,8 @@
 | 错误码 | HTTP | 含义 | 怎么办 |
 | --- | --- | --- | --- |
 | `slug_taken` | 409 | 知识库 slug 已被占用 | 换一个 |
-| `unsupported_type` | 400 | 不支持的文件类型（目前只收 .md / .markdown / .txt） | 转换后再传 |
-| `too_large` | 413 | 文档超过 2 MB | 拆分后再传 |
+| `unsupported_type` | 400 | 不支持的文件类型。收：.md .markdown .txt .docx .pptx .pdf .html .htm .png .jpg .jpeg .gif .webp；旧版 .doc / .ppt、表格（.xlsx / .csv）、SVG 不收 | 按 `message` 转换后再传 |
+| `too_large` | 413 | Markdown / 文本超过 2 MB，其他文件超过上传上限（`CHIPMUNK_MAX_UPLOAD_MB`，默认 50），或从文件里提取出的文字超过 10 MB | 拆分后再传 |
+| `extract_failed` | 422 | 文件读不出来：损坏、加密，或者内容和扩展名不符；网址给的不是网页，或网页上没有正文 | 用 Office / PDF 阅读器打开确认，另存一份再传 |
+| `url_not_allowed` | 400 | 网址不能导入：不是 http(s)，带用户名密码，或指向内网 / 本机地址（服务端没开 `CHIPMUNK_IMPORT_PRIVATE_URLS`） | 换公网地址；导入内网页面请管理员开启该配置 |
+| `fetch_failed` | 502 | 抓取网页失败：域名解析不了、连不上、超时、对方返回错误或页面太大 | 确认网址能在服务器上打开 |

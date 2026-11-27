@@ -1,6 +1,6 @@
 # 架构
 
-> 状态：v0.1 demo。本文描述**现在已有的**和**已定的规划**，规划部分标注「规划」。
+> 状态：v0.2 开发中。本文描述**现在已有的**和**已定的规划**，规划部分标注「规划」。
 
 ## 一句话
 
@@ -14,7 +14,7 @@ Chipmunk（花栗鼠知识库）是企业私有部署的 Agent 知识库（定�
   浏览器 ───────►│  apps/web (React)  ──同源──►  apps/server (Bun + Hono)           │
   (管理员/成员)  │   登录、知识库、搜索、图谱、       │                             │
                  │   API Key、CLI 授权页             ├── SQLite（账号、权限、文档、FTS5）│
-                 │                                    ├── data/（原始文件，规划）       │
+                 │                                    ├── data/files（原文件与图片）    │
   Agent ──Skill──► packages/cli (chipmunk) ──API Key──┤                                 │
   (Claude Code,  │   login / search / doc …          └── 入库任务（pi Agent，规划）    │
    Codex, pi …)  │                                                                  │
@@ -41,6 +41,8 @@ knowledge_bases ─────────────────────�
        └─ kb_access（视图）   每人在每个库上的实际角色 = 个人与所在组的最高者
 api_keys ─< api_key_kbs      限定了知识库的 key 能访问哪些库；key 可设 expires_at
        └─< documents ── documents_fts（FTS5 trigram 全文索引，触发器维护）
+             │  kind: note / image；parent_id：图片取自哪篇文档（随它删除）
+             └─> files           原文件和图片，按 SHA-256 存在 data/files/ab/<sha>，同一份只存一次
 auth_codes / device_codes    CLI 登录过程中的一次性凭证
 ```
 
@@ -59,6 +61,27 @@ auth_codes / device_codes    CLI 登录过程中的一次性凭证
 ## 知识图谱（v0.1）
 
 仿 Obsidian：每篇文档一个节点，文档里的 `[[双链]]`（支持 `[[标题|别名]]`、`[[标题#小节]]`）是边；指向不存在笔记的链接画成淡色的「幽灵节点」。链接先在同一知识库内按标题解析，再到用户可读的其他库。
+
+导入产生的图片也是节点（`kind: "image"`），和来源文档之间靠 `[文字](/doc/<id>)` 链接连边。网页上的图谱默认隐藏图片节点，打开「显示图片」后画成小方块。
+
+## 导入（v0.2，见 [ADR 0008](decisions/0008-file-import.md)）
+
+```
+上传文件 / 给一个网址
+→ 按扩展名选提取器（规则，不花 token）
+    .md .txt        原样
+    .docx           mammoth → HTML → Turndown → Markdown
+    .pptx           读 OOXML：每页一节（标题、要点、表格、图片、备注）
+    .pdf            unpdf：逐页文字 + 该页图片（像素编码成 PNG），标出页码
+    .html / 网址    Readability 取正文 → Turndown；网页图片按同样的地址检查下载
+    图片            直接成为一个图片节点
+→ 原文件按 SHA-256 存一份；同一知识库已有同一份文件 → 返回已有文档
+→ 一个事务里写入：正文笔记 + 每张图片一个图片节点
+    正文里图片的位置 → [图 N：说明](/doc/<图片节点>)
+    图片节点 → ![说明](/api/docs/<id>/file) + 出自 [正文](/doc/<正文>)
+```
+
+代码在 `apps/server/src/ingest/`：每种格式一个提取器，都返回「带图片占位符的 Markdown + 图片列表」，`importer.ts` 负责落库和换链接。以后接 OCR、多模态描述、MinerU，只是多一个提取器或在 importer 前多一步。
 
 ## 入库流水线（规划）
 
@@ -79,4 +102,4 @@ auth_codes / device_codes    CLI 登录过程中的一次性凭证
 
 ## 部署形态
 
-一个 Bun 进程（API + 静态网页）+ 一个数据目录（`CHIPMUNK_DATA_DIR`，含 SQLite）。备份 = 复制数据目录。规划提供 Docker 镜像。
+一个 Bun 进程（API + 静态网页）+ 一个数据目录（`CHIPMUNK_DATA_DIR`，含 SQLite 和 `files/`）。备份见 [operations.md](operations.md)；有 Docker 镜像，见 [deploy.md](deploy.md)。

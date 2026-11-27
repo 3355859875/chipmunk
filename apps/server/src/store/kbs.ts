@@ -54,7 +54,7 @@ export function readableKbFilter(v: Viewer, col = "d.kb_id"): { sql: string; par
 function selectKbs(db: DB, v: Viewer, where: string, params: string[]): KbRow[] {
   const acl = readableKbFilter(v, "kb.id");
   return db.query(`
-    SELECT kb.*, a.rank AS rank, (SELECT COUNT(*) FROM documents d WHERE d.kb_id = kb.id) AS doc_count
+    SELECT kb.*, a.rank AS rank, (SELECT COUNT(*) FROM documents d WHERE d.kb_id = kb.id AND d.kind = 'note') AS doc_count
     FROM knowledge_bases kb
     LEFT JOIN kb_access a ON a.kb_id = kb.id AND a.user_id = ?
     WHERE ${acl.sql} AND ${where}

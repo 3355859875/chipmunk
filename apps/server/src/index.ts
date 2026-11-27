@@ -20,7 +20,7 @@ const purge = () => {
 purge();
 setInterval(purge, 24 * 3600_000).unref();
 
-const server = Bun.serve({ port: config.port, hostname: config.host, fetch: app.fetch, maxRequestBodySize: 8 * 1024 * 1024 });
+const server = Bun.serve({ port: config.port, hostname: config.host, fetch: app.fetch, maxRequestBodySize: config.maxUploadBytes + 1024 * 1024 });
 
 const shown = config.publicUrl ?? `http://${config.host === "0.0.0.0" ? "localhost" : config.host}:${server.port}`;
 if (config.logFormat === "json") {

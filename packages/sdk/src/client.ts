@@ -1,5 +1,5 @@
 import type {
-  ApiErrorBody, DocumentFull, DocumentSummary, Graph, Health, KnowledgeBase, SearchHit, User,
+  ApiErrorBody, DocumentFull, DocumentSummary, Graph, Health, ImportResult, KnowledgeBase, SearchHit, User,
 } from "./types";
 
 export class ChipmunkError extends Error {
@@ -53,7 +53,18 @@ export class ChipmunkClient {
   }
   getDoc(id: string) { return this.request<{ doc: DocumentFull }>("GET", `/api/docs/${encodeURIComponent(id)}`).then((r) => r.doc); }
   addDoc(kb: string, doc: { title?: string; content: string; filename?: string }) {
-    return this.request<{ doc: DocumentSummary }>("POST", `/api/kbs/${encodeURIComponent(kb)}/docs`, doc).then((r) => r.doc);
+    return this.request<ImportResult>("POST", `/api/kbs/${encodeURIComponent(kb)}/docs`, doc).then((r) => r.doc);
+  }
+  /** Uploads a file (Markdown, text, Word, PowerPoint, PDF, HTML or an image); its pictures become image documents. */
+  importFile(kb: string, file: Blob, filename: string, opts: { title?: string } = {}) {
+    const form = new FormData();
+    form.set("file", file, filename);
+    if (opts.title) form.set("title", opts.title);
+    return this.request<ImportResult>("POST", `/api/kbs/${encodeURIComponent(kb)}/docs`, form);
+  }
+  /** Fetches a web page on the server and imports it. */
+  importUrl(kb: string, url: string, opts: { title?: string } = {}) {
+    return this.request<ImportResult>("POST", `/api/kbs/${encodeURIComponent(kb)}/docs/from-url`, { url, ...opts });
   }
   search(q: string, opts: { kb?: string; limit?: number } = {}) {
     const p = new URLSearchParams({ q });

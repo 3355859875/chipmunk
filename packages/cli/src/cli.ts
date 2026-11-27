@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { parseArgs } from "node:util";
-import { ChipmunkClient, ChipmunkError, type KeyScope } from "@chipmunk/sdk";
+import { ChipmunkClient, ChipmunkError, type ImportResult, type KeyScope } from "@chipmunk/sdk";
 import { clear, load, normalizeServer, resolveAuth, save } from "./config";
 import { loginWithBrowser, loginWithDevice } from "./login";
 import { looksHeadless } from "./open";
@@ -36,7 +36,8 @@ Usage:
   chipmunk docs <kb>                    documents in a knowledge base
   chipmunk search <query> [--kb SLUG] [--limit N]
   chipmunk get <doc-id>                 a whole document
-  chipmunk add <file|-> --kb SLUG [--title T]
+  chipmunk add <file|-> --kb SLUG [--title T]   Markdown, text, .docx, .pptx, .pdf, .html or an image
+  chipmunk add --url URL --kb SLUG [--title T]  a web page
   chipmunk skill install [--agent claude|codex|agents|all] [--dir PATH]
   chipmunk skill show                   print the Agent Skill
 
@@ -52,6 +53,7 @@ const OPTIONS = {
   limit: { type: "string" },
   expires: { type: "string" },
   title: { type: "string" },
+  url: { type: "string" },
   agent: { type: "string" },
   dir: { type: "string" },
   json: { type: "boolean" },
@@ -163,11 +165,15 @@ export async function run(argv: string[], io: IO): Promise<number> {
 
       case "add": {
         const src = rest[0];
-        if (!src || !f.kb) throw new Exit(2, "Usage: chipmunk add <file|-> --kb SLUG [--title T]");
-        const content = src === "-" ? await io.readStdin() : readFileSync(src, "utf8");
-        const doc = await client().addDoc(f.kb, { content, title: f.title, filename: src === "-" ? undefined : basename(src) });
-        if (f.json) return json({ doc }), 0;
-        io.out(`Added "${doc.title}" (${doc.id}) to ${f.kb}.`);
+        if ((!src && !f.url) || (src && f.url) || !f.kb) throw new Exit(2, "Usage: chipmunk add <file|-> --kb SLUG [--title T]  or  chipmunk add --url URL --kb SLUG");
+        const c = client();
+        let r: ImportResult;
+        if (f.url) r = await c.importUrl(f.kb, f.url, { title: f.title });
+        else if (src === "-") r = { doc: await c.addDoc(f.kb, { content: await io.readStdin(), title: f.title }), images: [], duplicate: false };
+        else r = await c.importFile(f.kb, new Blob([readFileSync(src!)]), basename(src!), { title: f.title });
+        if (f.json) return json(r), 0;
+        if (r.duplicate) io.out(`Already in ${f.kb}: "${r.doc.title}" (${r.doc.id}); nothing added.`);
+        else io.out(`Added "${r.doc.title}" (${r.doc.id}) to ${f.kb}${r.images.length ? `, with ${r.images.length} image(s)` : ""}.`);
         return 0;
       }
 

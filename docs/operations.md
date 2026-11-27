@@ -8,17 +8,19 @@
 | --- | --- | --- |
 | `CHIPMUNK_PORT` | `4517` | 监听端口 |
 | `CHIPMUNK_HOST` | `0.0.0.0` | 监听地址 |
-| `CHIPMUNK_DATA_DIR` | `./data` | 数据目录：数据库在 `chipmunk.db`，备份默认放 `backups/` |
+| `CHIPMUNK_DATA_DIR` | `./data` | 数据目录：数据库在 `chipmunk.db`，导入的原文件和图片在 `files/`，备份默认放 `backups/` |
 | `CHIPMUNK_PUBLIC_URL` | 无 | 浏览器和 CLI 访问本服务的地址；放在反向代理后面时要设 |
 | `CHIPMUNK_AUDIT_RETENTION_DAYS` | `365` | 审计日志保留天数，`0` 为永久保留 |
 | `CHIPMUNK_LOG_FORMAT` | 终端里 `text`，否则 `json` | `json` / `text` / `off` |
+| `CHIPMUNK_MAX_UPLOAD_MB` | `50` | 单个上传文件的上限（Markdown / 文本另限 2 MB）；前面有反向代理的，代理的上限也要调 |
+| `CHIPMUNK_IMPORT_PRIVATE_URLS` | `false` | 导入网页时是否允许访问内网、本机地址（如内网 wiki）。默认拒绝，防止借导入功能探测内网 |
 
 ## 健康检查
 
 `GET /api/health`，不需要登录：
 
 ```json
-{ "name": "chipmunk", "version": "0.1.0", "status": "ok", "database": "ok", "schema": 4, "startedAt": "…", "uptimeS": 120 }
+{ "name": "chipmunk", "version": "0.1.0", "status": "ok", "database": "ok", "schema": 5, "startedAt": "…", "uptimeS": 120 }
 ```
 
 数据库能查询时返回 200，否则 503（`status: "degraded"`）。容器编排、负载均衡的健康检查用它。
@@ -40,11 +42,11 @@
 数据都在数据目录里。备份可以在服务运行时做：
 
 ```sh
-bun run backup                 # 备份到 $CHIPMUNK_DATA_DIR/backups/chipmunk-<时间>.db
+bun run backup                 # 备份到 $CHIPMUNK_DATA_DIR/backups/chipmunk-<时间>.db，文件到 backups/files/
 bun run backup -- /mnt/nas     # 备份到指定目录
 ```
 
-备份用 SQLite 的 `VACUUM INTO`，拿到的是某一时刻的一致快照，做完会检查完整性。建议每天定时备份一次，并把备份目录同步到另一台机器。
+备份用 SQLite 的 `VACUUM INTO`，拿到的是某一时刻的一致快照，做完会检查完整性。导入的原文件和图片按内容命名、不会改变，备份时增量复制到备份目录下的 `files/`（多次备份共用，已有的不再复制）；同步备份目录时把 `files/` 一起带上。恢复时会从备份文件旁边的 `files/` 补回缺的文件。建议每天定时备份一次，并把备份目录同步到另一台机器。
 
 恢复要先停服务：
 

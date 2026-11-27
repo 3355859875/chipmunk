@@ -62,6 +62,11 @@ export const Group = z.object({
 
 export const DirectoryUser = z.object({ id: z.string(), username: z.string(), displayName: z.string() }).openapi("DirectoryUser");
 
+export const DocKind = z.enum(["note", "image"]).openapi("DocKind", {
+  description: "note: Markdown text; image: a picture, imported alone or taken out of a document",
+});
+export const SourceType = z.enum(["markdown", "text", "docx", "pptx", "pdf", "html", "web", "image"]).openapi("SourceType");
+
 export const DocumentSummary = z.object({
   id: z.string().openapi({ example: "doc_4kTq9WmXz2Lp7Rn1" }),
   kbId: z.string(),
@@ -70,7 +75,19 @@ export const DocumentSummary = z.object({
   createdAt: iso(),
   updatedAt: iso(),
   createdBy: z.string().openapi({ description: "Username of the author; empty once the account is gone" }),
+  kind: DocKind,
+  parentId: z.string().nullable().openapi({ description: "For an image taken out of a document: that document" }),
+  sourceType: SourceType.nullable().openapi({ description: "Where it came from; null for notes written in the app" }),
+  sourceUrl: z.string().nullable().openapi({ description: "For a web page import: the page's address" }),
+  file: z.object({ mime: z.string(), size: z.number().int() }).nullable()
+    .openapi({ description: "The stored original, or the image itself; GET /docs/{id}/file" }),
 }).openapi("DocumentSummary");
+
+export const ImportResult = z.object({
+  doc: DocumentSummary,
+  images: z.array(DocumentSummary).openapi({ description: "One document per picture found, linked from where it stood" }),
+  duplicate: z.boolean().openapi({ description: "The same file was already here; nothing new was made and doc is the existing one" }),
+}).openapi("ImportResult");
 
 export const DocumentFull = DocumentSummary.extend({
   content: z.string().openapi({ description: "Markdown" }),
@@ -92,6 +109,7 @@ export const GraphNode = z.object({
   kbId: z.string().nullable(),
   ghost: z.boolean().openapi({ description: "A [[link]] target that has no document yet" }),
   degree: z.number().int(),
+  kind: DocKind,
 }).openapi("GraphNode");
 
 export const Graph = z.object({
@@ -175,4 +193,5 @@ export type SchemaChecks = [
   Check<Same<z.infer<typeof ApiErrorBody>, Sdk.ApiErrorBody>>,
   Check<Same<z.infer<typeof AuditEntry>, Sdk.AuditEntry>>,
   Check<Same<z.infer<typeof Overview>, Sdk.Overview>>,
+  Check<Same<z.infer<typeof ImportResult>, Sdk.ImportResult>>,
 ];

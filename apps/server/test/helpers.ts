@@ -1,3 +1,6 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createApp } from "../src/app";
 import { loadConfig } from "../src/config";
 import { openDb } from "../src/db";
@@ -5,9 +8,11 @@ import { openDb } from "../src/db";
 export const SETUP = "BCDFGHJK";
 export const ORIGIN = "http://chipmunk.test";
 
-export function makeServer() {
+export function makeServer(overrides: Partial<ReturnType<typeof loadConfig>> = {}) {
   const db = openDb(":memory:");
-  const config = { ...loadConfig({}), webDist: null, logFormat: "off" as const };
+  // Stored files go to a fresh temporary directory per server.
+  const dataDir = mkdtempSync(join(tmpdir(), "chipmunk-test-"));
+  const config = { ...loadConfig({}), dataDir, webDist: null, logFormat: "off" as const, ...overrides };
   const { app, deps } = createApp({ db, config, setupToken: SETUP });
   return { app, db, deps };
 }
@@ -51,8 +56,8 @@ export function keyClient(app: App, key: string) {
 }
 
 /** A fresh server with admin "root" signed in. */
-export async function withAdmin() {
-  const s = makeServer();
+export async function withAdmin(overrides: Parameters<typeof makeServer>[0] = {}) {
+  const s = makeServer(overrides);
   const admin = new Browser(s.app);
   const r = await admin.call("POST", "/api/setup", { token: SETUP, username: "root", password: "correct horse" });
   if (r.status !== 201) throw new Error(`setup failed: ${JSON.stringify(r.body)}`);

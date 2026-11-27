@@ -29,6 +29,8 @@ chipmunk get <doc-id> --json                 # the full document
 - Search is substring full-text search (no semantic search yet): use the distinctive words that would appear in the text, try synonyms and both Chinese and English terms, and run a few short queries rather than one long one.
 - Snippets mark the hit with «». Read the full document with `get` before relying on it.
 - Documents link to each other with `[[Title]]`; follow links with another search when they look relevant.
+- Imported documents say where they came from (`sourceType`, `filename`, `sourceUrl`); PDFs mark pages as `*第 N 页*` — cite the page.
+- A link like `[图 2：说明](/doc/doc_…)` stands where a picture was; `chipmunk get doc_…` shows the picture's document (its caption and which document it came from).
 
 ## 3. Use what you found
 
@@ -39,7 +41,8 @@ chipmunk get <doc-id> --json                 # the full document
 ## 4. Add something (only when the user asks)
 
 ```sh
-chipmunk add note.md --kb <slug> --json           # a Markdown or text file
+chipmunk add note.md --kb <slug> --json           # Markdown, text, .docx, .pptx, .pdf, .html or an image
+chipmunk add --url https://… --kb <slug> --json   # a web page, fetched by the server
 echo "# Title\n\nbody" | chipmunk add - --kb <slug> --title "Title" --json
 ```
 

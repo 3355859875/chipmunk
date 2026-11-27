@@ -70,6 +70,11 @@ export interface DirectoryUser {
   displayName: string;
 }
 
+/** note: Markdown text; image: a picture, imported alone or taken out of a document. */
+export type DocKind = "note" | "image";
+/** Where a document came from; null for notes written in the app. */
+export type SourceType = "markdown" | "text" | "docx" | "pptx" | "pdf" | "html" | "web" | "image";
+
 export interface DocumentSummary {
   id: string;
   kbId: string;
@@ -78,6 +83,23 @@ export interface DocumentSummary {
   createdAt: string;
   updatedAt: string;
   createdBy: string;
+  kind: DocKind;
+  /** For an image taken out of a document: that document. */
+  parentId: string | null;
+  sourceType: SourceType | null;
+  /** For a web page import: the page's address. */
+  sourceUrl: string | null;
+  /** The stored original (or the image itself); download it from /api/docs/:id/file. */
+  file: { mime: string; size: number } | null;
+}
+
+/** What importing a file or a web page made. */
+export interface ImportResult {
+  doc: DocumentSummary;
+  /** One document per picture found, linked from where it stood. */
+  images: DocumentSummary[];
+  /** The same file was already in this knowledge base; nothing new was made and doc is the existing one. */
+  duplicate: boolean;
 }
 
 export interface DocumentFull extends DocumentSummary {
@@ -102,6 +124,7 @@ export interface GraphNode {
   /** A [[link]] target that has no document yet, drawn faint like Obsidian. */
   ghost: boolean;
   degree: number;
+  kind: DocKind;
 }
 
 export interface GraphLink {

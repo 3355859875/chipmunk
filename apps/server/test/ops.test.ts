@@ -1,10 +1,11 @@
 import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openDb } from "../src/db";
 import { backup, DB_FILE, restore } from "../src/lib/backup";
+import { filePath, putFile } from "../src/store/files";
 import { anonClient, makeServer } from "./helpers";
 
 describe("health", () => {
@@ -54,6 +55,18 @@ describe("backup and restore", () => {
     const back = new Database(join(dir, DB_FILE));
     expect(back.query("SELECT name FROM groups").get()).toEqual({ name: "before" });
     back.close();
+  });
+
+  test("stored files go with the backup, once each, and come back on restore", () => {
+    const { dir, db } = fresh();
+    const sha = putFile(db, dir, new TextEncoder().encode("original"), "text/plain");
+    const first = backup(dir, join(dir, "backups"));
+    expect(first.filesCopied).toBe(1);
+    expect(backup(dir, join(dir, "backups")).filesCopied).toBe(0); // already there
+    db.close();
+    rmSync(join(dir, "files"), { recursive: true });
+    expect(restore(dir, first.file).filesCopied).toBe(1);
+    expect(readFileSync(filePath(dir, sha), "utf8")).toBe("original");
   });
 
   test("refuses to restore under a running server unless forced", () => {

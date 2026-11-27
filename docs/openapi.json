@@ -541,6 +541,45 @@
           "createdBy": {
             "type": "string",
             "description": "Username of the author; empty once the account is gone"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DocKind"
+          },
+          "parentId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For an image taken out of a document: that document"
+          },
+          "sourceType": {
+            "$ref": "#/components/schemas/SourceType"
+          },
+          "sourceUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For a web page import: the page's address"
+          },
+          "file": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "mime": {
+                "type": "string"
+              },
+              "size": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "mime",
+              "size"
+            ],
+            "description": "The stored original, or the image itself; GET /docs/{id}/file"
           }
         },
         "required": [
@@ -550,7 +589,62 @@
           "filename",
           "createdAt",
           "updatedAt",
-          "createdBy"
+          "createdBy",
+          "kind",
+          "parentId",
+          "sourceType",
+          "sourceUrl",
+          "file"
+        ]
+      },
+      "DocKind": {
+        "type": "string",
+        "enum": [
+          "note",
+          "image"
+        ],
+        "description": "note: Markdown text; image: a picture, imported alone or taken out of a document"
+      },
+      "SourceType": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "markdown",
+          "text",
+          "docx",
+          "pptx",
+          "pdf",
+          "html",
+          "web",
+          "image",
+          null
+        ],
+        "description": "Where it came from; null for notes written in the app"
+      },
+      "ImportResult": {
+        "type": "object",
+        "properties": {
+          "doc": {
+            "$ref": "#/components/schemas/DocumentSummary"
+          },
+          "images": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentSummary"
+            },
+            "description": "One document per picture found, linked from where it stood"
+          },
+          "duplicate": {
+            "type": "boolean",
+            "description": "The same file was already here; nothing new was made and doc is the existing one"
+          }
+        },
+        "required": [
+          "doc",
+          "images",
+          "duplicate"
         ]
       },
       "DocumentFull": {
@@ -662,6 +756,9 @@
           },
           "degree": {
             "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DocKind"
           }
         },
         "required": [
@@ -669,7 +766,8 @@
           "title",
           "kbId",
           "ghost",
-          "degree"
+          "degree",
+          "kind"
         ]
       },
       "AuditEntry": {
@@ -3870,8 +3968,8 @@
             "apiKey": []
           }
         ],
-        "summary": "Add a note (editors, write keys)",
-        "description": "JSON with Markdown content, or multipart/form-data with a .md, .markdown or .txt `file` (≤ 2 MB).",
+        "summary": "Add a note or import a file (editors, write keys)",
+        "description": "JSON with Markdown content, or multipart/form-data with a `file`: .md .markdown .txt .docx .pptx .pdf .html .htm .png .jpg .jpeg .gif .webp. Markdown and text up to 2 MB; other files up to CHIPMUNK_MAX_UPLOAD_MB (default 50). Word, PowerPoint, PDF and HTML are turned into Markdown; each picture in them becomes an image document, and its place in the text becomes a link to it. The same file twice in one knowledge base is imported once.",
         "parameters": [
           {
             "schema": {
@@ -3939,20 +4037,22 @@
           }
         },
         "responses": {
+          "200": {
+            "description": "The same file is already here (duplicate: true); nothing new was made",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResult"
+                }
+              }
+            }
+          },
           "201": {
             "description": "Created",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "doc": {
-                      "$ref": "#/components/schemas/DocumentSummary"
-                    }
-                  },
-                  "required": [
-                    "doc"
-                  ]
+                  "$ref": "#/components/schemas/ImportResult"
                 }
               }
             }
@@ -4003,6 +4103,213 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The file could not be read (damaged, encrypted, or not what its name says)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "extract_failed"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/kbs/{ref}/docs/from-url": {
+      "post": {
+        "tags": [
+          "Knowledge bases"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Import a web page (editors, write keys)",
+        "description": "Fetches one page, keeps its main content as Markdown and its pictures as image documents, and records the address. Only http(s); private, loopback and link-local addresses are refused unless the server sets CHIPMUNK_IMPORT_PRIVATE_URLS=true.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Knowledge base id or slug",
+              "example": "handbook"
+            },
+            "required": true,
+            "description": "Knowledge base id or slug",
+            "name": "ref",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000,
+                    "example": "https://example.com/handbook/rollback"
+                  },
+                  "title": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "url"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The same file is already here (duplicate: true); nothing new was made",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResult"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request (invalid_field, invalid_body, …)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is invalid, revoked or expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or not visible to the caller",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The address did not give a readable web page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "extract_failed"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The page could not be fetched",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "fetch_failed"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "message"
+                  ]
                 }
               }
             }
@@ -4204,6 +4511,7 @@
           }
         ],
         "summary": "Delete a document (editors, write keys)",
+        "description": "Images taken out of it are deleted with it; stored files nothing points at any more are removed.",
         "parameters": [
           {
             "schema": {
@@ -4390,6 +4698,71 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Graph"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is invalid, revoked or expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or not visible to the caller",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/docs/{id}/file": {
+      "get": {
+        "tags": [
+          "Documents"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "The stored file behind a document",
+        "description": "The original an import was made from, or the picture of an image document. Pictures are shown inline, other files download.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Document id",
+              "example": "doc_4kTq9WmXz2Lp7Rn1"
+            },
+            "required": true,
+            "description": "Document id",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }

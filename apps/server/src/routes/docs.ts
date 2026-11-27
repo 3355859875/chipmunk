@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { createRoute } from "@hono/zod-openapi";
 import { requireUser, requireWriteScope, viewerOf } from "../auth";
 import type { Ctx } from "../context";
@@ -5,7 +6,8 @@ import { audit } from "../lib/audit";
 import { forbidden, notFound } from "../lib/errors";
 import { SECURITY, errors, jsonBody, jsonResponse, newRouter, pathParam, z } from "../openapi";
 import { DocumentFull, Graph, Ok, SearchHit } from "../schemas";
-import { buildGraph, deleteDoc, getDoc, search, updateDoc } from "../store/docs";
+import { buildGraph, deleteDoc, docFileSha, getDoc, search, updateDoc } from "../store/docs";
+import { collectGarbage, filePath, getFile } from "../store/files";
 import { canEdit, getKbFor } from "../store/kbs";
 import { kbOr404 } from "./kbs";
 
@@ -59,11 +61,14 @@ docs.openapi(createRoute({
 docs.openapi(createRoute({
   method: "delete", path: "/docs/{id}", tags: TAG, security: SECURITY.any,
   summary: "Delete a document (editors, write keys)",
+  description: "Images taken out of it are deleted with it; stored files nothing points at any more are removed.",
   request: { params: docParam },
   responses: { 200: jsonResponse(Ok), ...errors(401, 403, 404) },
 }), (c) => {
   const doc = docFor(c, c.req.valid("param").id, true);
-  deleteDoc(c.get("deps").db, doc.id);
+  const { db, config } = c.get("deps");
+  deleteDoc(db, doc.id); // the images taken out of it go too
+  collectGarbage(db, config.dataDir);
   audit(c, "doc.deleted", { kbId: doc.kbId, target: doc.id, detail: { title: doc.title } });
   return c.json({ ok: true as const }, 200);
 });
@@ -103,4 +108,32 @@ docs.openapi(createRoute({
   const kbRef = c.req.valid("query").kb;
   const kbId = kbRef ? kbOr404(c, kbRef).id : undefined;
   return c.json(buildGraph(c.get("deps").db, viewerOf(p), kbId), 200);
+});
+
+docs.openapi(createRoute({
+  method: "get", path: "/docs/{id}/file", tags: TAG, security: SECURITY.any,
+  summary: "The stored file behind a document",
+  description: "The original an import was made from, or the picture of an image document. "
+    + "Pictures are shown inline, other files download.",
+  request: { params: docParam },
+  responses: { 200: { description: "The file", content: { "application/octet-stream": { schema: z.string().openapi({ format: "binary" }) } } }, ...errors(401, 404) },
+}), (c) => {
+  const doc = docFor(c, c.req.valid("param").id);
+  const { db, config } = c.get("deps");
+  const sha = docFileSha(db, doc.id);
+  const file = sha ? getFile(db, sha) : null;
+  if (!sha || !file || !existsSync(filePath(config.dataDir, sha))) throw notFound("This document has no stored file");
+  const inline = file.mime.startsWith("image/");
+  const name = doc.filename ?? `${doc.title}.${file.mime.split("/")[1] ?? "bin"}`;
+  if (c.get("principal")?.via === "key") audit(c, "agent.read", { kbId: doc.kbId, target: doc.id, detail: { title: doc.title, file: true } });
+  return new Response(Bun.file(filePath(config.dataDir, sha)), {
+    headers: {
+      "content-type": file.mime,
+      "content-length": String(file.size),
+      "content-disposition": `${inline ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(name)}`,
+      // Same bytes for ever under this document; but access can be taken away, so only the browser keeps it.
+      "cache-control": "private, max-age=86400",
+      // The strict content-security-policy and nosniff come from app.ts.
+    },
+  });
 });

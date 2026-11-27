@@ -27,7 +27,7 @@ async function asAdmin(method: string, path: string, body?: unknown) {
 }
 
 beforeAll(async () => {
-  const { app } = createApp({ db: openDb(":memory:"), config: { ...loadConfig({}), webDist: null }, setupToken: "BCDFGHJK" });
+  const { app } = createApp({ db: openDb(":memory:"), config: { ...loadConfig({}), dataDir: mkdtempSync(join(tmpdir(), "chipmunk-cli-test-")), webDist: null }, setupToken: "BCDFGHJK" });
   server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: app.fetch });
   base = `http://127.0.0.1:${server.port}`;
   await asAdmin("POST", "/api/setup", { token: "BCDFGHJK", username: "root", password: "correct horse" });
@@ -92,6 +92,15 @@ describe("chipmunk CLI against a live server", () => {
     r = io();
     await run(["get", id], r.it);
     expect(r.out[0]).toContain("# From stdin");
+
+    // A Word file: its picture becomes an image document; the second time is a duplicate.
+    const docx = join(import.meta.dir, "../../../apps/server/test/fixtures/inspection.docx");
+    r = io();
+    expect(await run(["add", docx, "--kb", "notes"], r.it)).toBe(0);
+    expect(r.out[0]).toContain("with 1 image(s)");
+    r = io();
+    expect(await run(["add", docx, "--kb", "notes", "--json"], r.it)).toBe(0);
+    expect(JSON.parse(r.out[0]!).duplicate).toBe(true);
   });
 
   test("logout revokes the key on the server", async () => {

@@ -202,6 +202,26 @@ const MIGRATIONS: string[] = [
     SELECT RAISE(ABORT, 'audit_log is append-only');
   END;
   `,
+  // v5: imported files. Originals and extracted images are stored once each,
+  // by SHA-256, under <data>/files; documents point at them. An image taken
+  // out of a document is a document of its own (kind 'image') whose parent
+  // is that document, and goes when the parent goes.
+  `
+  CREATE TABLE files (
+    sha256     TEXT PRIMARY KEY,
+    size       INTEGER NOT NULL,
+    mime       TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  ALTER TABLE documents ADD COLUMN kind TEXT NOT NULL DEFAULT 'note' CHECK (kind IN ('note', 'image'));
+  ALTER TABLE documents ADD COLUMN parent_id TEXT REFERENCES documents(id) ON DELETE CASCADE;
+  ALTER TABLE documents ADD COLUMN file_sha TEXT REFERENCES files(sha256);
+  -- markdown, text, docx, pptx, pdf, html, web, image; NULL for notes written in the app
+  ALTER TABLE documents ADD COLUMN source_type TEXT;
+  ALTER TABLE documents ADD COLUMN source_url TEXT;
+  CREATE INDEX documents_parent ON documents(parent_id);
+  CREATE INDEX documents_file ON documents(kb_id, file_sha);
+  `,
 ];
 
 export function openDb(path: string): DB {

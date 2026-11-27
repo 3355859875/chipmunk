@@ -12,7 +12,16 @@
   "dependencies": {
     "@chipmunk/sdk": "workspace:*",
     "@hono/zod-openapi": "^1.6.3",
+    "@mozilla/readability": "^0.6.0",
+    "fflate": "^0.8.3",
     "hono": "^4.13.23",
+    "linkedom": "^0.18.15",
+    "mammoth": "^1.13.0",
+    "turndown": "^7.2.5",
+    "unpdf": "^2.2.3",
     "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/turndown": "^5.0.6"
   }
 }
