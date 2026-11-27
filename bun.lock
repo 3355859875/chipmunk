@@ -17,12 +17,24 @@
         "hono": "^4.13.23",
       },
     },
+    "packages/cli": {
+      "name": "@chipmunk/cli",
+      "version": "0.1.0",
+      "bin": {
+        "chipmunk": "./src/index.ts",
+      },
+      "dependencies": {
+        "@chipmunk/sdk": "workspace:*",
+      },
+    },
     "packages/sdk": {
       "name": "@chipmunk/sdk",
       "version": "0.1.0",
     },
   },
   "packages": {
+    "@chipmunk/cli": ["@chipmunk/cli@workspace:packages/cli"],
+
     "@chipmunk/sdk": ["@chipmunk/sdk@workspace:packages/sdk"],
 
     "@chipmunk/server": ["@chipmunk/server@workspace:apps/server"],
