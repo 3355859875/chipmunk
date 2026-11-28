@@ -91,6 +91,7 @@ auth_codes / device_codes    CLI 登录过程中的一次性凭证
 上传文件 → 提取（规则，不花 token）
   PDF/docx → 文本 + 图片；图片 → 多模态模型描述；视频 → 音频转写 + 关键帧
 → 结构切分（按标题、段落、时间段），每段一个稳定 ID（不花 token）
+→ 复杂文档按需用 Agent 分组、补全检索上下文；保留原文、来源与回退
 → pi Agent（pi-agent-core）每篇只输出短 JSON：摘要、概念、关系、出处段落
 → 事实表（概念、提及、关系）+ 段落向量（本地 embedding 模型）
 → 程序生成「概念笔记」与 [[双链]] → 图谱里多出概念节点
@@ -98,7 +99,7 @@ auth_codes / device_codes    CLI 登录过程中的一次性凭证
 
 - Agent 只拿到受控工具（读这份文档、提交拆分方案），不给 shell 和文件系统。
 - 任务的持久化与重试由服务端自己的任务表负责（`pi-durable` 仍是实验性的）。
-- Embedding 用本地模型，接口可替换；向量记录生成它的模型，换模型时整体重建。
+- 嵌入模型目标为 WeMM-Embedding 4B，存储目标为 LanceDB；向量记录模型和版本，换模型 / 预处理 / 维度时重建。现有服务仍使用 SQLite，迁移和真实模型接入未完成；实验组件与约束见 [ADR 0009](decisions/0009-multimodal-retrieval.md)。
 
 ## 部署形态
 

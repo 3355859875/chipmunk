@@ -12,7 +12,9 @@
   "dependencies": {
     "@chipmunk/sdk": "workspace:*",
     "@hono/zod-openapi": "^1.6.3",
+    "@lancedb/lancedb": "0.41.0",
     "@mozilla/readability": "^0.6.0",
+    "apache-arrow": "21.2.0",
     "fflate": "^0.8.3",
     "hono": "^4.13.23",
     "linkedom": "^0.18.15",

@@ -22,6 +22,8 @@ SHOTS=1 bun run e2e  # 同时重拍 docs/images 里的截图
 
 网页抓取测试在本机起临时 HTTP / HTTPS 服务，覆盖 DNS 变更、重定向、IP 地址、大小和超时限制、HTTPS 主机名校验；`apps/server/test/fixtures/fetch-test-*.pem` 是公开的测试专用证书和私钥，不用于部署。测试不访问外部网站，也不使用现有数据库。
 
+`lance.test.ts` 使用本地临时 LanceDB 和合成向量测试实验检索组件；`mini-chunks.test.ts`、`refinement.test.ts` 测试结构切分和精修计划校验。它们不下载或运行 WeMM，也不代表生产搜索已切换到 LanceDB。
+
 开发时打开 http://localhost:5173 。第一次启动看服务端日志里的初始化码。
 
 ## 目录
