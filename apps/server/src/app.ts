@@ -16,6 +16,7 @@ import { auditRoutes } from "./routes/audit";
 import { auth } from "./routes/auth";
 import { cli } from "./routes/cli";
 import { docs } from "./routes/docs";
+import { embeddings } from "./routes/embeddings";
 import { groups } from "./routes/groups";
 import { imports } from "./routes/imports";
 import { overview } from "./routes/overview";
@@ -40,6 +41,7 @@ export function createApp(opts: CreateAppOptions) {
     loginLimiter: new RateLimiter(10, 15 * 60_000),
     log: new Logger(opts.config.logFormat),
     startedAt: new Date(),
+    wemmBusy: false,
   };
 
   const app = new Hono<AppEnv>();
@@ -95,7 +97,7 @@ export function createApp(opts: CreateAppOptions) {
 
   const api = newRouter();
   api.use("*", identify, sameOrigin);
-  for (const r of [system, auth, keys, cli, users, groups, kbs, imports, docs, auditRoutes, overview]) api.route("/", r);
+  for (const r of [system, auth, keys, cli, users, groups, kbs, imports, docs, embeddings, auditRoutes, overview]) api.route("/", r);
   describeApi(api, opts.config.version);
   api.all("*", (c) => c.json({ error: "not_found", message: "No such endpoint" }, 404));
   app.route("/api", api);

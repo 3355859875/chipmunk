@@ -1,5 +1,5 @@
 import type {
-  ApiErrorBody, DocumentFull, DocumentSummary, Graph, Health, ImportResult, KnowledgeBase, SearchHit, User,
+  ApiErrorBody, DocumentFull, DocumentSummary, EmbeddingDimension, EmbeddingInput, EmbeddingResult, Graph, Health, ImportResult, KnowledgeBase, SearchHit, User,
 } from "./types";
 
 export class ChipmunkError extends Error {
@@ -71,6 +71,9 @@ export class ChipmunkClient {
     if (opts.kb) p.set("kb", opts.kb);
     if (opts.limit) p.set("limit", String(opts.limit));
     return this.request<{ hits: SearchHit[] }>("GET", `/api/search?${p}`).then((r) => r.hits);
+  }
+  embed(input: EmbeddingInput, dimension?: EmbeddingDimension) {
+    return this.request<EmbeddingResult>("POST", "/api/embeddings", { input, ...(dimension ? { dimension } : {}) });
   }
   graph(kb?: string) { return this.request<Graph>("GET", `/api/graph${kb ? `?kb=${encodeURIComponent(kb)}` : ""}`); }
   revokeSelf() { return this.request<{ ok: true }>("POST", "/api/keys/self/revoke"); }

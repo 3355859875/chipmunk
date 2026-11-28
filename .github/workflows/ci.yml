@@ -9,6 +9,16 @@ permissions:
   contents: read
 
 jobs:
+  embedding-service:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked --group test
+        working-directory: services/wemm
+      - run: uv run --locked python -m pytest -q
+        working-directory: services/wemm
+
   check:
     runs-on: ubuntu-latest
     steps:

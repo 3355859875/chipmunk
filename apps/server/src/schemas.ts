@@ -103,6 +103,11 @@ export const SearchHit = z.object({
   score: z.number(),
 }).openapi("SearchHit");
 
+export const EmbeddingDimension = z.union([z.literal(64), z.literal(128), z.literal(256), z.literal(512), z.literal(1024), z.literal(2560)]);
+export const EmbeddingResult = z.object({
+  model: z.string(), revision: z.string(), preprocessing: z.string(), dimension: EmbeddingDimension, vector: z.array(z.number()),
+}).openapi("EmbeddingResult");
+
 export const GraphNode = z.object({
   id: z.string(),
   title: z.string(),
@@ -186,6 +191,7 @@ export type SchemaChecks = [
   Check<Same<z.infer<typeof DocumentSummary>, Sdk.DocumentSummary>>,
   Check<Same<z.infer<typeof DocumentFull>, Sdk.DocumentFull>>,
   Check<Same<z.infer<typeof SearchHit>, Sdk.SearchHit>>,
+  Check<Same<z.infer<typeof EmbeddingResult>, Sdk.EmbeddingResult>>,
   Check<Same<z.infer<typeof Graph>, Sdk.Graph>>,
   Check<Same<z.infer<typeof Health>, Sdk.Health>>,
   Check<Same<z.infer<typeof IssuedKey>, Sdk.IssuedKey>>,

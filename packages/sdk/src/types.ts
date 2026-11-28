@@ -117,6 +117,16 @@ export interface SearchHit {
   score: number;
 }
 
+export type EmbeddingDimension = 64 | 128 | 256 | 512 | 1024 | 2560;
+export type EmbeddingInput = { type: "text"; text: string } | { type: "image"; base64: string };
+export interface EmbeddingResult {
+  model: string;
+  revision: string;
+  preprocessing: string;
+  dimension: EmbeddingDimension;
+  vector: number[];
+}
+
 export interface GraphNode {
   id: string;
   title: string;

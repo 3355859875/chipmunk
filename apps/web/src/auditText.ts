@@ -29,6 +29,7 @@ export function actionLabel(action: string): string {
     "doc.deleted": t("Deleted a document"),
     "agent.search": t("Agent searched"),
     "agent.read": t("Agent read a document"),
+    "embedding.created": t("Created an embedding"),
   };
   return names[action] ?? action;
 }
@@ -42,6 +43,7 @@ export function entrySummary(e: AuditEntry): string {
   switch (e.action) {
     case "agent.search": return `“${s("q")}” → ${t("{n} hits", { n: s("hits") })}`;
     case "agent.read": case "doc.created": case "doc.updated": case "doc.deleted": return s("title");
+    case "embedding.created": return `${s("modality")} · ${s("dimension")}`;
     case "kb.member_set": return `@${s("username")} → ${role()}`;
     case "kb.group_set": return `${s("group")} → ${role()}`;
     case "group.member_added": case "group.member_removed": return `@${s("username")} · ${s("group")}`;

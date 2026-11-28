@@ -17,7 +17,7 @@ Claude Code、Codex 等 Agent 通过命令行和 Skill 查询、添加，每把 
 
 > **状态：M1 企业底座已完成。** 账号、用户组与三档权限、限定范围的 API Key、审计日志、Docker 部署、企业后台界面、OpenAPI 文档已经可用。
 > **M2 入库进行中：** Word、PowerPoint、PDF、网页、图片已经能导入。OCR、入库任务队列、和已有知识的自动关联、MCP、语义检索、邮件和飞书 / 钉钉推送在[路线图](docs/roadmap.md)上。
-> **检索方向：**计划使用 WeMM-Embedding 4B 和 LanceDB，结合可追溯的 Agent 分块与上下文精修。LanceDB 和精修校验已有实验组件，尚未接入现有搜索；当前业务数据仍在 SQLite，模型和数据库迁移尚未完成。详见 [ADR 0009](docs/decisions/0009-multimodal-retrieval.md)。
+> **检索方向：**采用 WeMM-Embedding 4B 和 LanceDB，结合可追溯的 Agent 分块与上下文精修。模型推理服务和图文检索已有[实验接入](docs/wemm.md)，尚未接入现有入库 / 搜索；当前业务数据仍在 SQLite，数据库迁移尚未完成。详见 [ADR 0009](docs/decisions/0009-multimodal-retrieval.md)。
 
 ## 能做什么
 

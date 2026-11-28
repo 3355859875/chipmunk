@@ -79,6 +79,7 @@ CLI: 显示「在任意设备打开 <verificationUri>，输入 BCDF-GHJK」，�
 | `key.issued` / `key.revoked` | 发 key（网页或 CLI，含范围、限定的知识库、过期时间）、吊销 |
 | `doc.created` / `doc.updated` / `doc.deleted` | 文档增删改 |
 | `agent.search` / `agent.read` | 用 API Key 搜索（查询词、命中数）和读文档；网页上浏览不记 |
+| `embedding.created` | 成功生成向量，记调用者、输入类型和维度，不记输入内容 |
 
 - 每条记：时间、操作人、方式（会话 / Key / 匿名）、Key id、知识库、对象、细节、IP。
 - **只追加**：数据库触发器拒绝修改；只有保留期清理会删除旧条目（`CHIPMUNK_AUDIT_RETENTION_DAYS`，默认 365 天，0 = 永久保留）。

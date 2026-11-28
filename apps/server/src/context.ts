@@ -25,6 +25,7 @@ export interface Deps {
   loginLimiter: RateLimiter;
   log: Logger;
   startedAt: Date;
+  wemmBusy: boolean;
 }
 
 export type AppEnv = { Variables: { deps: Deps; principal: Principal | null; requestId: string } };

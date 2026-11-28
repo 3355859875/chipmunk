@@ -44,6 +44,7 @@
 | GET | `/kbs/:ref/docs` | 读 | 文档列表 |
 | POST | `/kbs/:ref/docs` | 编辑 + write | 写笔记：JSON `{ content, title?, filename? }`；导入文件：multipart `file`（+ 可选 `title`），收 .md .markdown .txt（≤2 MB）和 .docx .pptx .pdf .html .htm .png .jpg .jpeg .gif .webp（≤`CHIPMUNK_MAX_UPLOAD_MB`，默认 50）。返回 `{ doc, images, duplicate }`：新建 201；同一知识库已有同一份文件时 200、`duplicate: true`、`doc` 是已有的那篇 |
 | POST | `/kbs/:ref/docs/from-url` | 编辑 + write | `{ url, title? }` 导入一个网页（正文 + 图片，记下网址），返回同上。默认拒绝内网、本机和保留地址（`url_not_allowed`）；每次跳转和图片下载都检查并固定连接地址 |
+| POST | `/embeddings` | 登录 / Key | 实验性 WeMM 4B 向量：`{ input: { type: "text", text } 或 { type: "image", base64 }, dimension? }`，返回 `{ model, revision, preprocessing, dimension, vector }`。需要配置 `CHIPMUNK_WEMM_URL`；每个服务进程同时只处理一个请求，输入不会自动入库或索引。详见 [wemm.md](wemm.md) |
 | GET / PUT / DELETE | `/docs/:id` | 读 / 编辑 / 编辑 | 删除时，从它提取的图片节点一并删除 |
 | GET | `/docs/:id/file` | 读 | 文档背后存的文件：导入的原文件（下载），或图片节点的图片（内联显示）。带 `sandbox` CSP，不会被当成本站页面执行 |
 | GET | `/search?q&kb&limit` | 读 | `{ hits: [{ docId, kbSlug, title, snippet, score }] }`，命中部分用 «» 包住 |

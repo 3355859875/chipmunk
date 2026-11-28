@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { connect, type Connection, type Table } from "@lancedb/lancedb";
 import { DataType, Field, FixedSizeList, Float32, Precision, Schema, Utf8 } from "apache-arrow";
+import { WEMM_DIMENSIONS, WEMM_MODEL, type EmbeddingSpace } from "./wemm";
 
 /*
  * Experimental retrieval building block, not wired to the API. Callers must
@@ -8,8 +9,8 @@ import { DataType, Field, FixedSizeList, Float32, Precision, Schema, Utf8 } from
  * Writes are append-only: deduplication, deletion, concurrent ingestion and
  * coordination with the authoritative metadata store are not implemented.
  */
-export const WEMM_4B = "tencent/WeMM-Embedding-4B";
-export const WEMM_4B_DIMENSIONS = [64, 128, 256, 512, 1024, 2560] as const;
+export const WEMM_4B = WEMM_MODEL;
+export const WEMM_4B_DIMENSIONS = WEMM_DIMENSIONS;
 
 export interface Candidate {
   chunkId: string;
@@ -43,11 +44,13 @@ function schema(dimension: number) {
 
 /** Isolates embedding spaces by model and dimension; no cross-model similarity. */
 export class ExperimentalLanceIndex {
-  private constructor(private db: Connection, private table: Table, readonly model: string, readonly dimension: number) {}
+  private constructor(private db: Connection, private table: Table, readonly model: string, readonly dimension: number, readonly space: EmbeddingSpace | null) {}
 
-  static async open(path: string, dimension = 2560): Promise<ExperimentalLanceIndex> {
+  static async open(path: string, dimension = 2560, space?: EmbeddingSpace): Promise<ExperimentalLanceIndex> {
     if (!WEMM_4B_DIMENSIONS.some((d) => d === dimension)) throw new Error("Unsupported WeMM-Embedding-4B dimension");
-    const key = createHash("sha256").update(`${WEMM_4B}:${dimension}`).digest("hex").slice(0, 16);
+    if (space && (!/^[a-f0-9]{40}$/.test(space.revision) || !/^[a-z0-9.-]{1,100}$/.test(space.preprocessing))) throw new Error("Invalid embedding space");
+    const identity = space ? JSON.stringify([WEMM_4B, dimension, space.revision, space.preprocessing]) : `${WEMM_4B}:${dimension}`;
+    const key = createHash("sha256").update(identity).digest("hex").slice(0, space ? 24 : 16);
     const db = await connect(path, { readConsistencyInterval: 0 });
     try {
       const name = `chunks_${key}`;
@@ -59,7 +62,7 @@ export class ExperimentalLanceIndex {
         || !DataType.isFloat(type.children[0]?.type) || type.children[0].type.precision !== Precision.SINGLE) {
         throw new Error("Incompatible vector index schema");
       }
-      return new ExperimentalLanceIndex(db, table, WEMM_4B, dimension);
+      return new ExperimentalLanceIndex(db, table, WEMM_4B, dimension, space ? { ...space } : null);
     } catch (e) {
       db.close();
       throw e;

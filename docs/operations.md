@@ -14,6 +14,8 @@
 | `CHIPMUNK_LOG_FORMAT` | 终端里 `text`，否则 `json` | `json` / `text` / `off` |
 | `CHIPMUNK_MAX_UPLOAD_MB` | `50` | 单个上传文件的上限（Markdown / 文本另限 2 MB）；前面有反向代理的，代理的上限也要调 |
 | `CHIPMUNK_IMPORT_PRIVATE_URLS` | `false` | 导入网页时是否允许访问内网、本机地址（如内网 wiki）。默认拒绝，防止借导入功能探测内网 |
+| `CHIPMUNK_WEMM_URL` | 无 | 实验性 WeMM 服务地址；不设置时嵌入 API 关闭。须指向受信任服务，见 [wemm.md](wemm.md) |
+| `CHIPMUNK_WEMM_TIMEOUT_MS` | `120000` | 单次 WeMM 服务调用超时，单位毫秒，必须大于 0 |
 
 网页导入默认只连接检查过的公网地址：域名解析结果若包含内网或保留地址则拒绝，实际连接固定使用本次检查过的地址；跳转和网页图片会重新检查。HTTPS 仍使用原域名校验证书。为避免隧道绕过，默认也拒绝 IPv4 映射 IPv6、6to4 和 NAT64 等地址，使用这些地址的网站需要由管理员评估后开启 `CHIPMUNK_IMPORT_PRIVATE_URLS`。
 

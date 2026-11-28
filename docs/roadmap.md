@@ -39,7 +39,7 @@
 
 - [ ] MCP Server（Streamable HTTP，API Key 鉴权）
 - [ ] 检索结果带段落级出处；Skill 要求 Agent 引用
-- [ ] WeMM-Embedding 4B 图文向量、LanceDB 关键词 + 向量混合检索、重排序；本地向量表已有实验原型，模型和生产检索尚未接入
+- [ ] WeMM-Embedding 4B 图文向量、LanceDB 关键词 + 向量混合检索、重排序；模型服务与向量检索链路已有实验接入，生产检索尚未接入（[试运行](wemm.md)）
 - [ ] 从 SQLite 向 LanceDB 迁移业务存储：先验证唯一性、事务、并发、权限、中文检索、审计及恢复，再在副本上演练迁移和回滚
 - [ ] Agent 查询统计与「知识缺口」（查不到结果的问题）
 

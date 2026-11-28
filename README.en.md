@@ -18,7 +18,7 @@ each with its own revocable key.
 
 > **Status: M1, the enterprise foundation, is done.** Accounts, groups and three roles, scoped API keys, the audit log, Docker deployment, the admin console and the OpenAPI document work today.
 > **M2, ingestion, is under way:** Word, PowerPoint, PDF, web pages and images can be imported. OCR, an ingestion queue, linking imports to existing knowledge, MCP, semantic search, and email / Feishu / DingTalk notifications are on the [roadmap](docs/roadmap.md).
-> **Retrieval direction:** WeMM-Embedding 4B, LanceDB, and traceable agent-assisted chunk refinement are planned. Experimental components exist, but production search still uses SQLite; the model integration and storage migration are not finished. See [ADR 0009](docs/decisions/0009-multimodal-retrieval.md).
+> **Retrieval direction:** WeMM-Embedding 4B, LanceDB, and traceable agent-assisted chunk refinement. An [experimental model service and retrieval pipeline](docs/wemm.md) are available; production search still uses SQLite and the storage migration is not finished. See [ADR 0009](docs/decisions/0009-multimodal-retrieval.md).
 
 ## What it does
 

@@ -12,3 +12,6 @@ data/
 coverage/
 e2e/results/
 e2e/report/
+.venv/
+__pycache__/
+.pytest_cache/

@@ -34,6 +34,7 @@ export const ZH: Record<string, string> = {
   "Agent queries": "Agent 查询",
   "Agent read a document": "Agent 读取文档",
   "Agent searched": "Agent 搜索",
+  "Created an embedding": "生成嵌入向量",
   "Agent searches, last 7 days": "近 7 天 Agent 搜索",
   "Agents such as Claude Code and Codex search this knowledge base with the chipmunk CLI and an API key. Each key can only do what you can, and can be narrowed further.": "Claude Code、Codex 等 Agent 通过 chipmunk 命令行和 API Key 查询知识库。每把 Key 的权限不超过你本人，还可以进一步收窄。",
   "All": "全部",

@@ -18,6 +18,9 @@ export interface Config {
   maxUploadBytes: number;
   /** Let web-page import reach private and loopback addresses (an intranet wiki, say). Off by default. */
   importPrivateUrls: boolean;
+  /** Optional private WeMM service; disabled when absent. */
+  wemmUrl: string | null;
+  wemmTimeoutMs: number;
 }
 
 export const VERSION = "0.1.0";
@@ -46,6 +49,14 @@ function logFormat(raw: string | undefined): LogFormat {
 export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
   const port = Number(env.CHIPMUNK_PORT ?? 4517);
   if (!Number.isInteger(port) || port <= 0 || port > 65535) throw new Error(`CHIPMUNK_PORT is not a port: ${env.CHIPMUNK_PORT}`);
+  const wemmUrl = env.CHIPMUNK_WEMM_URL?.trim() || null;
+  if (wemmUrl) {
+    let url: URL;
+    try { url = new URL(wemmUrl); } catch { throw new Error("CHIPMUNK_WEMM_URL must be a valid http(s) URL"); }
+    if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.search || url.hash) throw new Error("CHIPMUNK_WEMM_URL must be a valid http(s) URL without credentials or query");
+  }
+  const wemmTimeoutMs = nonNegativeInt(env, "CHIPMUNK_WEMM_TIMEOUT_MS", 120_000);
+  if (!wemmTimeoutMs) throw new Error("CHIPMUNK_WEMM_TIMEOUT_MS must be greater than zero");
   return {
     port,
     host: env.CHIPMUNK_HOST ?? "0.0.0.0",
@@ -57,5 +68,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     logFormat: logFormat(env.CHIPMUNK_LOG_FORMAT),
     maxUploadBytes: Math.max(1, nonNegativeInt(env, "CHIPMUNK_MAX_UPLOAD_MB", 50)) * 1024 * 1024,
     importPrivateUrls: bool(env, "CHIPMUNK_IMPORT_PRIVATE_URLS"),
+    wemmUrl,
+    wemmTimeoutMs,
   };
 }

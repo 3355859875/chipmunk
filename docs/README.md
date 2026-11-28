@@ -11,6 +11,7 @@
 | [deploy.md](deploy.md) | Docker 部署、一行安装、国内网络、升级、发布镜像 |
 | [operations.md](operations.md) | 配置、健康检查、日志、备份与恢复、升级 |
 | [development.md](development.md) | 本地开发、测试、目录结构、提交约定 |
+| [wemm.md](wemm.md) | WeMM 4B 推理服务与 LanceDB 实验性图文检索 |
 | [roadmap.md](roadmap.md) | 路线图 |
 | [decisions/](decisions/) | 架构决策记录（ADR），每个决定一篇，不改旧的，推翻时写新的 |
 

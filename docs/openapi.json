@@ -770,6 +770,73 @@
           "kind"
         ]
       },
+      "EmbeddingResult": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "string"
+          },
+          "preprocessing": {
+            "type": "string"
+          },
+          "dimension": {
+            "anyOf": [
+              {
+                "type": "number",
+                "enum": [
+                  64
+                ]
+              },
+              {
+                "type": "number",
+                "enum": [
+                  128
+                ]
+              },
+              {
+                "type": "number",
+                "enum": [
+                  256
+                ]
+              },
+              {
+                "type": "number",
+                "enum": [
+                  512
+                ]
+              },
+              {
+                "type": "number",
+                "enum": [
+                  1024
+                ]
+              },
+              {
+                "type": "number",
+                "enum": [
+                  2560
+                ]
+              }
+            ]
+          },
+          "vector": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "model",
+          "revision",
+          "preprocessing",
+          "dimension",
+          "vector"
+        ]
+      },
       "AuditEntry": {
         "type": "object",
         "properties": {
@@ -4783,6 +4850,219 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/embeddings": {
+      "post": {
+        "tags": [
+          "Documents"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Create a WeMM 4B text or image embedding (experimental)",
+        "description": "Requires CHIPMUNK_WEMM_URL. Computes one vector without indexing or storing the input. One inference at a time per server process.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "input": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "text"
+                            ]
+                          },
+                          "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 20000
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "text"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "image"
+                            ]
+                          },
+                          "base64": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 13981016
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "base64"
+                        ]
+                      }
+                    ]
+                  },
+                  "dimension": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "enum": [
+                          64
+                        ]
+                      },
+                      {
+                        "type": "number",
+                        "enum": [
+                          128
+                        ]
+                      },
+                      {
+                        "type": "number",
+                        "enum": [
+                          256
+                        ]
+                      },
+                      {
+                        "type": "number",
+                        "enum": [
+                          512
+                        ]
+                      },
+                      {
+                        "type": "number",
+                        "enum": [
+                          1024
+                        ]
+                      },
+                      {
+                        "type": "number",
+                        "enum": [
+                          2560
+                        ]
+                      }
+                    ],
+                    "default": 2560
+                  }
+                },
+                "required": [
+                  "input"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmbeddingResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request (invalid_field, invalid_body, …)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API key is invalid, revoked or expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in, but not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Another embedding request is running",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Embedding service is disabled or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "message"
+                  ]
                 }
               }
             }

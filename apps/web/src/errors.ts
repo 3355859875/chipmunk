@@ -13,6 +13,8 @@ export const ERROR_TEXT: Record<string, { en: string; zh: string }> = {
   forbidden: { en: "You do not have permission to do this.", zh: "你没有权限做这件事。" },
   not_found: { en: "It does not exist, or you cannot see it.", zh: "不存在，或者你没有权限查看。" },
   internal: { en: "Something went wrong on the server. Check its log.", zh: "服务端出错了，请查看服务端日志。" },
+  embedding_unavailable: { en: "The embedding service is unavailable.", zh: "嵌入模型服务不可用。" },
+  embedding_busy: { en: "The embedding service is busy. Try again shortly.", zh: "嵌入模型正在处理请求，请稍后重试。" },
   already_set_up: { en: "This server already has an admin. Sign in instead.", zh: "已经有管理员了，请直接登录。" },
   too_many_attempts: { en: "Too many failed sign-ins. Wait a few minutes.", zh: "登录失败次数太多，请过几分钟再试。" },
   username_taken: { en: "That username is taken.", zh: "用户名已被占用。" },
