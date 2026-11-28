@@ -82,7 +82,11 @@ export async function extractWebPage(url: string, opts: { allowPrivate: boolean;
   let budget = opts.maxBytes;
   const extracted = await convert(decodeHtml(page.bytes, page.contentType), page.url, async (src) => {
     const inline = dataUri(src);
-    if (inline) return inline;
+    if (inline) {
+      if (inline.length > MAX_IMAGE_BYTES || inline.length > budget) return null;
+      budget -= inline.length;
+      return inline;
+    }
     if (!/^https?:/i.test(src) || budget <= 0) return null;
     const img = await safeFetch(src, { allowPrivate: opts.allowPrivate, maxBytes: Math.min(MAX_IMAGE_BYTES, budget), timeoutMs: 15_000, accept: "image/*" });
     budget -= img.bytes.length;

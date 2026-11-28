@@ -20,6 +20,8 @@ SHOTS=1 bun run e2e  # 同时重拍 docs/images 里的截图
 
 端到端测试（`e2e/app.e2e.ts`）在临时数据目录上起一个真实服务端（端口 4599），用 Chromium 走一遍：初始化、建知识库、写笔记、上传、搜索、建账号和用户组并授权、成员登录、建限定范围的 Key、批准 CLI 登录、审计日志、深色主题。失败时的截图和 trace 在 `e2e/results/`。
 
+网页抓取测试在本机起临时 HTTP / HTTPS 服务，覆盖 DNS 变更、重定向、IP 地址、大小和超时限制、HTTPS 主机名校验；`apps/server/test/fixtures/fetch-test-*.pem` 是公开的测试专用证书和私钥，不用于部署。测试不访问外部网站，也不使用现有数据库。
+
 开发时打开 http://localhost:5173 。第一次启动看服务端日志里的初始化码。
 
 ## 目录

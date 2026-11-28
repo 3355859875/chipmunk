@@ -132,7 +132,8 @@ imports.openapi(createRoute({
   method: "post", path: "/kbs/{ref}/docs/from-url", tags: TAG, security: SECURITY.any,
   summary: "Import a web page (editors, write keys)",
   description: "Fetches one page, keeps its main content as Markdown and its pictures as image documents, and records the address. "
-    + "Only http(s); private, loopback and link-local addresses are refused unless the server sets CHIPMUNK_IMPORT_PRIVATE_URLS=true.",
+    + "Only http(s); private, loopback, link-local and reserved addresses are refused unless the server sets CHIPMUNK_IMPORT_PRIVATE_URLS=true. "
+    + "Every redirect and image is checked; connections use the checked DNS addresses.",
   request: {
     params: kbParam,
     body: jsonBody(z.object({

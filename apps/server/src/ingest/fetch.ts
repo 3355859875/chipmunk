@@ -1,42 +1,89 @@
 import { lookup } from "node:dns/promises";
-import { isIP } from "node:net";
+import { request as httpRequest, type IncomingMessage } from "node:http";
+import { request as httpsRequest } from "node:https";
+import { isIP, type LookupFunction } from "node:net";
+import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 
-/*
- * Fetching a URL someone gave us, without letting them reach what they
- * should not: only http(s), no private, loopback or link-local addresses
- * (cloud metadata lives at 169.254.169.254) unless the server allows it,
- * every redirect checked again, a time limit and a size limit.
- * The address is checked before connecting; DNS that changes its answer
- * between the check and the connection is not defended against.
- */
-
+/* Resolve and validate every hop once, then pin the connection to those
+ * addresses. Keeping the original URL for the request preserves Host, TLS
+ * SNI and certificate verification. Never reuse a connection across hops. */
 export class FetchRefused extends Error {}
 export class FetchFailed extends Error {}
 
+type Address = { address: string; family: 4 | 6 };
+type Resolve = (host: string) => Promise<Address[]>;
+const resolveHost: Resolve = async (host) => (await lookup(host, { all: true })).map((a) => ({ address: a.address, family: a.family as 4 | 6 }));
+
+function resolveWithTimeout(host: string, resolve: Resolve, signal: AbortSignal): Promise<Address[]> {
+  return new Promise((done, fail) => {
+    const abort = () => fail(new Error("Timed out"));
+    if (signal.aborted) return abort();
+    signal.addEventListener("abort", abort, { once: true });
+    resolve(host).then(done, fail).finally(() => signal.removeEventListener("abort", abort));
+  });
+}
+
 function v4Private(ip: string): boolean {
-  const [a, b] = ip.split(".").map(Number) as [number, number];
+  const [a, b, c] = ip.split(".").map(Number) as [number, number, number];
   return a === 0 || a === 10 || a === 127 || a >= 224
     || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31)
-    || (a === 192 && b === 168) || (a === 192 && b === 0) || (a === 198 && (b === 18 || b === 19));
+    || (a === 192 && (b === 168 || (b === 0 && (c === 0 || c === 2)) || (b === 88 && c === 99)))
+    || (a === 198 && (b === 18 || b === 19 || (b === 51 && c === 100)))
+    || (a === 203 && b === 0 && c === 113);
 }
 
+/** Conservative public-unicast allowlist; rejects invalid and transition addresses too. */
 export function isPrivateAddress(ip: string): boolean {
-  if (isIP(ip) === 4) return v4Private(ip);
-  const x = ip.toLowerCase().replace(/^\[|\]$/g, "");
-  const mapped = x.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
-  if (mapped) return v4Private(mapped[1]!);
-  return x === "::" || x === "::1" || /^f[cd]/.test(x) || /^fe[89ab]/.test(x) || x.startsWith("ff");
+  const host = ip.replace(/^\[|\]$/g, "");
+  const family = isIP(host);
+  if (family === 4) return v4Private(host);
+  if (family !== 6) return true;
+  // URL canonicalization expands an IPv4 tail to hex and compresses zeroes.
+  const canonical = new URL(`http://[${host}]/`).hostname.slice(1, -1);
+  const words = canonical.split(":");
+  const first = parseInt(words[0] || "0", 16);
+  const second = parseInt(words[1] || "0", 16);
+  // Only global unicast (2000::/3), excluding protocol assignments,
+  // documentation and 6to4 tunnels which may embed a private IPv4 address.
+  return (first & 0xe000) !== 0x2000
+    || (first === 0x2001 && (second < 0x200 || second === 0xdb8))
+    || first === 0x2002 || (first === 0x3fff && second < 0x1000);
 }
 
-async function checkUrl(url: URL, allowPrivate: boolean) {
+async function resolveUrl(url: URL, allowPrivate: boolean, signal: AbortSignal, resolve: Resolve): Promise<Address[]> {
   if (url.protocol !== "http:" && url.protocol !== "https:") throw new FetchRefused("Only http and https addresses can be imported");
   if (url.username || url.password) throw new FetchRefused("Addresses with a user name or password are not accepted");
-  if (allowPrivate) return;
   const host = url.hostname.replace(/^\[|\]$/g, "");
-  const addrs = isIP(host) ? [host] : (await lookup(host, { all: true }).catch(() => { throw new FetchFailed(`Cannot resolve ${host}`); })).map((a) => a.address);
-  if (addrs.some(isPrivateAddress)) {
-    throw new FetchRefused(`${host} is a private or local address; the server does not import from those (CHIPMUNK_IMPORT_PRIVATE_URLS)`);
+  const family = isIP(host);
+  let addrs: Address[];
+  try {
+    addrs = family ? [{ address: host, family: family as 4 | 6 }] : await resolveWithTimeout(host, resolve, signal);
+  } catch {
+    throw new FetchFailed(`Cannot resolve ${host} or resolution timed out`);
   }
+  if (!addrs.length || addrs.some((a) => isIP(a.address) !== a.family)) throw new FetchFailed(`Cannot resolve ${host}`);
+  if (!allowPrivate && addrs.some((a) => isPrivateAddress(a.address))) {
+    throw new FetchRefused(`${host} is a private, local or reserved address; the server does not import from those (CHIPMUNK_IMPORT_PRIVATE_URLS)`);
+  }
+  return addrs;
+}
+
+function connect(url: URL, addresses: Address[], signal: AbortSignal, accept: string): Promise<IncomingMessage> {
+  // Node can request either a single address or all addresses, depending on
+  // its family auto-selection. Both forms return only the validated answers.
+  const pinned: LookupFunction = (_host, options, callback) => {
+    if (options.all) callback(null, addresses);
+    else callback(null, addresses[0]!.address, addresses[0]!.family);
+  };
+  return new Promise((resolve, reject) => {
+    const request = url.protocol === "https:" ? httpsRequest : httpRequest;
+    const req = request(url, {
+      agent: false, lookup: pinned, signal,
+      headers: { "user-agent": "Chipmunk-Import/0.1 (+self-hosted knowledge base)", accept, "accept-encoding": "gzip, deflate, br" },
+    }, resolve);
+    req.on("error", reject);
+    req.end();
+  });
 }
 
 export interface Fetched {
@@ -45,7 +92,8 @@ export interface Fetched {
   bytes: Uint8Array;
 }
 
-export async function safeFetch(raw: string, opts: { allowPrivate: boolean; maxBytes: number; timeoutMs?: number; accept?: string }): Promise<Fetched> {
+/** The resolver argument is injectable so tests can exercise DNS changes without external services. */
+export async function safeFetch(raw: string, opts: { allowPrivate: boolean; maxBytes: number; timeoutMs?: number; accept?: string }, resolve: Resolve = resolveHost, open: typeof connect = connect): Promise<Fetched> {
   let url: URL;
   try {
     url = new URL(raw);
@@ -54,33 +102,54 @@ export async function safeFetch(raw: string, opts: { allowPrivate: boolean; maxB
   }
   const signal = AbortSignal.timeout(opts.timeoutMs ?? 20_000);
   for (let hop = 0; hop <= 5; hop++) {
-    await checkUrl(url, opts.allowPrivate);
-    let res: Response;
+    const addresses = await resolveUrl(url, opts.allowPrivate, signal, resolve);
+    let res: IncomingMessage;
     try {
-      res = await fetch(url, {
-        redirect: "manual", signal,
-        headers: { "user-agent": "Chipmunk-Import/0.1 (+self-hosted knowledge base)", accept: opts.accept ?? "*/*" },
-      });
+      res = await open(url, addresses, signal, opts.accept ?? "*/*");
     } catch (e) {
       throw new FetchFailed(`Could not fetch ${url.host}: ${(e as Error).message}`);
     }
-    if (res.status >= 300 && res.status < 400 && res.headers.get("location")) {
-      url = new URL(res.headers.get("location")!, url);
-      await res.body?.cancel();
+    const status = res.statusCode ?? 0;
+    const location = res.headers.location;
+    if (status >= 300 && status < 400 && location) {
+      res.destroy();
+      try { url = new URL(location, url); } catch { throw new FetchFailed("Invalid redirect address"); }
       continue;
     }
-    if (!res.ok) throw new FetchFailed(`${url.host} answered HTTP ${res.status}`);
-    const declared = Number(res.headers.get("content-length") ?? 0);
-    if (declared > opts.maxBytes) throw new FetchFailed(`The file at ${url.host} is larger than the limit`);
-    // Read with a running limit: content-length may be missing or wrong.
+    if (status < 200 || status >= 300) {
+      res.destroy();
+      throw new FetchFailed(`${url.host} answered HTTP ${status}`);
+    }
+    const declared = Number(res.headers["content-length"] ?? 0);
+    if (declared > opts.maxBytes) {
+      res.destroy();
+      throw new FetchFailed(`The file at ${url.host} is larger than the limit`);
+    }
+    const encoding = (res.headers["content-encoding"] ?? "identity").toLowerCase().trim();
+    const decoder = encoding === "gzip" ? createGunzip() : encoding === "deflate" ? createInflate() : encoding === "br" ? createBrotliDecompress() : null;
+    if (!decoder && encoding !== "identity") {
+      res.destroy();
+      throw new FetchFailed(`Unsupported content encoding from ${url.host}`);
+    }
     const chunks: Uint8Array[] = [];
     let size = 0;
-    for await (const chunk of res.body ?? []) {
-      size += chunk.length;
-      if (size > opts.maxBytes) throw new FetchFailed(`The file at ${url.host} is larger than the limit`);
-      chunks.push(chunk);
+    try {
+      // Count decompressed bytes too; a small compressed body can expand greatly.
+      if (decoder) res.on("error", (error) => decoder.destroy(error));
+      const stream = decoder ? res.pipe(decoder) : res;
+      for await (const chunk of stream) {
+        size += chunk.length;
+        if (size > opts.maxBytes) throw new FetchFailed(`The file at ${url.host} is larger than the limit`);
+        chunks.push(chunk);
+      }
+    } catch (e) {
+      if (e instanceof FetchFailed) throw e;
+      throw new FetchFailed(`Could not read ${url.host}: ${(e as Error).message}`);
+    } finally {
+      res.destroy();
+      decoder?.destroy();
     }
-    return { url: url.toString(), contentType: res.headers.get("content-type") ?? "", bytes: Buffer.concat(chunks) };
+    return { url: url.toString(), contentType: res.headers["content-type"] ?? "", bytes: Buffer.concat(chunks) };
   }
   throw new FetchFailed("Too many redirects");
 }

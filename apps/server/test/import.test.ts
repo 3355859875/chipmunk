@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { DocumentFull, Graph, ImportResult } from "@chipmunk/sdk";
 import { isPrivateAddress } from "../src/ingest/fetch";
 import { encodePng } from "../src/ingest/png";
+import { extractWebPage } from "../src/ingest/web";
 import { filePath } from "../src/store/files";
 import { Browser, keyClient, withAdmin } from "./helpers";
 
@@ -163,12 +164,23 @@ describe("importing files", () => {
 describe("importing web pages", () => {
   let site: ReturnType<typeof Bun.serve>;
   const png = encodePng(64, 64, new Uint8Array(64 * 64 * 3).fill(120), 3);
+  let seed = 1;
+  const pixels = new Uint8Array(16 * 16 * 3);
+  for (let i = 0; i < pixels.length; i++) {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    pixels[i] = seed >>> 24;
+  }
+  const largerPng = encodePng(16, 16, pixels, 3);
   beforeAll(() => {
     site = Bun.serve({
       port: 0, hostname: "127.0.0.1",
       fetch(req) {
         const path = new URL(req.url).pathname;
         if (path === "/pic.png") return new Response(new Uint8Array(png), { headers: { "content-type": "image/png" } });
+        if (path === "/larger.png") return new Response(new Uint8Array(largerPng), { headers: { "content-type": "image/png" } });
+        if (path === "/budget") return new Response(`<!doctype html><html><body><h1>Budget</h1><p>Pictures:</p>
+          <img src="data:image/png;base64,${Buffer.from(png).toString("base64")}" alt="inline">
+          <img src="/larger.png" alt="remote"></body></html>`, { headers: { "content-type": "text/html" } });
         if (path === "/old") return Response.redirect("/page", 302);
         if (path === "/page") {
           const filler = "<p>巡检时先断开逆变器的直流侧，再打开柜门，并记录每台设备的温度和告警信息。</p>".repeat(6);
@@ -208,6 +220,16 @@ describe("importing web pages", () => {
     const { admin } = await setup({ importPrivateUrls: true });
     expect((await admin.call("POST", "/api/kbs/ops/docs/from-url", { url: `${base()}/missing` })).body.error).toBe("fetch_failed");
     expect((await admin.call("POST", "/api/kbs/ops/docs/from-url", { url: `${base()}/pic.png` })).body.error).toBe("extract_failed");
+  });
+
+  test("inline and remote pictures share the same image budget", async () => {
+    // Either image fits by itself, but together they exceed the budget.
+    const maxBytes = Math.max(700, largerPng.length);
+    expect(png.length + largerPng.length).toBeGreaterThan(maxBytes);
+    const page = await extractWebPage(`${base()}/budget`, { allowPrivate: true, maxBytes });
+    expect(page.images).toHaveLength(1);
+    expect(page.images[0]!.alt).toBe("inline");
+    expect(page.markdown).toContain("[remote]");
   });
 
   test("which addresses count as private", () => {
